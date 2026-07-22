@@ -5,6 +5,14 @@ import manifest from "./manifest.config.js";
 
 export default defineConfig({
   plugins: [react(), crx({ manifest })],
+  build: {
+    rollupOptions: {
+      input: {
+        sandbox: "sandbox.html",
+      },
+    },
+    target: "es2022",
+  },
   server: {
     port: 5173,
     strictPort: true,

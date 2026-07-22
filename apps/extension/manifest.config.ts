@@ -3,27 +3,43 @@ import pkg from "./package.json";
 
 export default defineManifest({
   manifest_version: 3,
-  name: "Fourthwall",
+  name: "Fourthwall — YouTube Live Preview",
   version: pkg.version,
-  description: "Fourthwall Chrome extension.",
+  description:
+    "Injects an interactive, live web-app preview natively into the YouTube watch page.",
+  minimum_chrome_version: "111",
+
   action: {
     default_popup: "index.html",
-    default_title: "Fourthwall",
+    default_title: "Fourthwall Live Preview",
   },
+
   background: {
     service_worker: "src/background/index.ts",
     type: "module",
   },
+
   content_scripts: [
     {
-      matches: ["<all_urls>"],
+      matches: ["*://www.youtube.com/*"],
       js: ["src/content/index.ts"],
+      run_at: "document_idle",
+      all_frames: false,
     },
   ],
+
   icons: {
     16: "icons/icon-16.png",
     48: "icons/icon-48.png",
     128: "icons/icon-128.png",
   },
-  permissions: ["storage", "activeTab"],
+
+  permissions: ["storage"],
+
+  web_accessible_resources: [
+    {
+      resources: ["sandbox.html"],
+      matches: ["*://www.youtube.com/*"],
+    },
+  ],
 });

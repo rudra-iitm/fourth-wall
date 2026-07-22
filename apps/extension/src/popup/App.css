@@ -1,49 +1,81 @@
 :root {
   color-scheme: light dark;
+  --bg: #ffffff;
+  --surface: #f7f7f8;
+  --text: #0f0f0f;
+  --dim: #606060;
+  --border: rgba(0, 0, 0, 0.1);
+  --accent: #4f46e5;
+  --track: rgba(0, 0, 0, 0.18);
 }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1b1b1b;
+    --text: #f1f1f1;
+    --dim: #aaaaaa;
+    --border: rgba(255, 255, 255, 0.14);
+    --accent: #6366f1;
+    --track: rgba(255, 255, 255, 0.24);
+  }
+}
+
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    sans-serif;
+  font-family: "Roboto", "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
 }
 
-.popup {
-  width: 320px;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  text-align: center;
-}
+.popup { width: 300px; padding: 16px; }
 
-.popup h1 {
-  margin: 0;
-  font-size: 20px;
+.pop-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.pop-dot {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: linear-gradient(135deg, #4f46e5, #3ea6ff);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
+  flex: none;
 }
+.pop-head h1 { margin: 0; font-size: 15px; font-weight: 700; }
+.pop-sub { margin: 2px 0 0; font-size: 12px; color: var(--dim); }
 
-.popup .subtitle {
-  margin: 0;
-  font-size: 13px;
-  opacity: 0.7;
-}
+.pop-body { display: flex; flex-direction: column; gap: 4px; }
 
-.popup button {
-  margin-top: 8px;
-  padding: 8px 16px;
-  font-size: 14px;
-  font-weight: 600;
-  border: none;
-  border-radius: 8px;
-  background: #4f46e5;
-  color: white;
-  cursor: pointer;
+.row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px; border-radius: 10px;
+  transition: background 140ms ease;
 }
+.row:hover { background: var(--surface); }
+.row[data-disabled="true"] { opacity: 0.5; pointer-events: none; }
 
-.popup button:hover {
-  background: #4338ca;
+.row-text { display: flex; flex-direction: column; gap: 2px; }
+.row-label { font-size: 13px; font-weight: 500; }
+.row-hint { font-size: 11px; color: var(--dim); }
+
+.switch {
+  position: relative; flex: none;
+  width: 40px; height: 24px; padding: 0;
+  border: none; border-radius: 999px;
+  background: var(--track); cursor: pointer;
+  transition: background 180ms ease;
 }
+.switch[aria-checked="true"] { background: var(--accent); }
+.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.knob {
+  position: absolute; top: 3px; left: 3px;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+.switch[aria-checked="true"] .knob { transform: translateX(16px); }
+
+.pop-foot {
+  margin-top: 14px; padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px; color: var(--dim);
+}
+.pop-foot a { color: var(--accent); text-decoration: none; }
+.pop-foot a:hover { text-decoration: underline; }

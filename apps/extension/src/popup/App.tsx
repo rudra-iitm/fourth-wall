@@ -1,31 +1,84 @@
 import { useEffect, useState } from "react";
+import { getSettings, setSettings } from "../shared/settings";
+import type { Settings } from "../shared/protocol";
 
 export function App() {
-  const [count, setCount] = useState(0);
+  const [settings, setLocal] = useState<Settings | null>(null);
 
   useEffect(() => {
-    chrome.storage.local.get("count").then((result) => {
-      if (typeof result.count === "number") {
-        setCount(result.count);
-      }
-    });
+    void getSettings().then(setLocal);
   }, []);
 
-  const increment = () => {
-    setCount((prev) => {
-      const next = prev + 1;
-      void chrome.storage.local.set({ count: next });
-      return next;
-    });
+  const update = async (patch: Partial<Settings>) => {
+    setLocal((prev) => (prev ? { ...prev, ...patch } : prev));
+    const next = await setSettings(patch);
+    setLocal(next);
   };
 
   return (
     <main className="popup">
-      <h1>Fourthwall</h1>
-      <p className="subtitle">Your Chrome extension is running.</p>
-      <button type="button" onClick={increment}>
-        Clicked {count} {count === 1 ? "time" : "times"}
-      </button>
+      <header className="pop-head">
+        <span className="pop-dot" aria-hidden="true" />
+        <div>
+          <h1>Live Preview</h1>
+          <p className="pop-sub">Interactive demos on YouTube</p>
+        </div>
+      </header>
+
+      <div className="pop-body" aria-busy={settings === null}>
+        <Toggle
+          label="Show preview panel"
+          hint="Injects into the watch page"
+          checked={settings?.enabled ?? true}
+          disabled={settings === null}
+          onChange={(v) => void update({ enabled: v })}
+        />
+        <Toggle
+          label="Start collapsed"
+          hint="Open panels minimized"
+          checked={settings?.collapsed ?? false}
+          disabled={settings === null || !settings.enabled}
+          onChange={(v) => void update({ collapsed: v })}
+        />
+      </div>
+
+      <footer className="pop-foot">
+        Open a{" "}
+        <a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noreferrer">
+          watch page
+        </a>{" "}
+        to see it.
+      </footer>
     </main>
+  );
+}
+
+interface ToggleProps {
+  label: string;
+  hint: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (value: boolean) => void;
+}
+
+function Toggle({ label, hint, checked, disabled, onChange }: ToggleProps) {
+  return (
+    <label className="row" data-disabled={disabled}>
+      <span className="row-text">
+        <span className="row-label">{label}</span>
+        <span className="row-hint">{hint}</span>
+      </span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        className="switch"
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+      >
+        <span className="knob" />
+      </button>
+    </label>
   );
 }
