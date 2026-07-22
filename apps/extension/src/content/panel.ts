@@ -1,6 +1,9 @@
 import {
   isSandboxMessage,
+  type DemoId,
   type HostToSandbox,
+  type RuntimeRequest,
+  type RuntimeResponse,
   type Theme,
   type VideoContext,
 } from "../shared/protocol";
@@ -29,6 +32,7 @@ export class PreviewPanel {
   private theme: Theme;
   private video: VideoContext;
   private collapsed: boolean;
+  private demo: DemoId;
   private ready = false;
   private frameLoaded = false;
   private disposed = false;
@@ -40,11 +44,13 @@ export class PreviewPanel {
     theme: Theme,
     video: VideoContext,
     collapsed: boolean,
+    demo: DemoId,
     private readonly callbacks: PanelCallbacks,
   ) {
     this.theme = theme;
     this.video = video;
     this.collapsed = collapsed;
+    this.demo = demo;
 
     this.host = document.createElement("div");
     this.host.id = "fw-yt-preview-host";
@@ -222,6 +228,7 @@ export class PreviewPanel {
           theme: this.theme,
           video: this.video,
         });
+        void this.loadArtifact();
         break;
       case "sandbox/height": {
         const h = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, Math.round(data.height)));
@@ -248,6 +255,28 @@ export class PreviewPanel {
   setVideo(video: VideoContext): void {
     this.video = video;
     if (this.ready) this.post({ type: "host/video", video });
+  }
+
+  setDemo(demo: DemoId): void {
+    if (demo === this.demo) return;
+    this.demo = demo;
+    if (this.ready) void this.loadArtifact();
+  }
+
+  private async loadArtifact(): Promise<void> {
+    try {
+      const request: RuntimeRequest = {
+        type: "artifact/get",
+        demo: this.demo,
+        video: this.video,
+      };
+      const response = (await chrome.runtime.sendMessage(request)) as RuntimeResponse | undefined;
+      if (response?.type === "artifact/value" && !this.disposed) {
+        this.post({ type: "host/artifact", nonce: this.nonce, artifact: response.artifact });
+      }
+    } catch {
+      /* background unavailable (e.g. worker asleep) — the sandbox stays idle */
+    }
   }
 
   toggleCollapsed(): void {

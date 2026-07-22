@@ -4,7 +4,15 @@ A Manifest V3 Chrome extension that injects a native-feeling **interactive
 preview** into the YouTube watch page. Built with Vite + React 19 + CRXJS in the
 Fourthwall Turborepo.
 
+**This document covers the YouTube injection layer.** The preview surface it
+injects is a **pluggable runtime for AI-generated apps** — see
+[`AI_ARCHITECTURE.md`](./AI_ARCHITECTURE.md) and [`ARTIFACT_SPEC.md`](./ARTIFACT_SPEC.md).
 See [`RESEARCH.md`](./RESEARCH.md) for the runtime evaluation that led here.
+
+> Note: the trusted iframe (`sandbox.html`) no longer renders a single fixed
+> `<Preview/>`; it hosts `RuntimeHost`, which parses an artifact and mounts the
+> selected engine. Untrusted generated code runs in a second, opaque-origin
+> `executor.html` sandbox page. The injection mechanics below are unchanged.
 
 ## The three contexts
 
@@ -36,10 +44,12 @@ Source layout:
 | `src/content/controller.ts` | Lifecycle: SPA nav, mount/teardown, observers |
 | `src/content/panel.ts` | Shadow-DOM panel + iframe host + message handling |
 | `src/content/styles.ts` | Panel CSS (string, injected into shadow root) |
-| `src/sandbox/*` | React preview app (runs in the extension iframe) |
-| `src/background/index.ts` | Settings + future privileged work |
-| `src/popup/*` | Control panel |
-| `src/shared/*` | `protocol.ts` (typed messages), `youtube.ts` (DOM), `settings.ts` |
+| `src/sandbox/*` | Trusted host app: `RuntimeHost` + registry (runs in the extension iframe) |
+| `src/executor/*` | Untrusted sandbox-page code that runs generated artifacts |
+| `src/runtime/*` | Pluggable runtime abstraction + engines (see AI_ARCHITECTURE.md) |
+| `src/background/index.ts` | Settings + `artifact/get` (the AI seam) |
+| `src/popup/*` | Control panel (enable / collapse / runtime switcher) |
+| `src/shared/*` | `artifact.ts` (spec), `protocol.ts`, `youtube.ts`, `settings.ts`, `demos.ts` |
 
 ## Key decisions
 

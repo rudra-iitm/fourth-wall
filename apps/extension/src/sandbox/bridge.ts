@@ -6,13 +6,18 @@ import {
   type Theme,
   type VideoContext,
 } from "../shared/protocol";
+import type { ArtifactPatch } from "../shared/artifact";
 
 export interface HostState {
   theme: Theme;
   video: VideoContext | null;
   initialized: boolean;
+  artifactRaw: unknown | null;
+  artifactSeq: number;
   epoch: number;
 }
+
+export type PatchListener = (patch: ArtifactPatch) => void;
 
 class HostBridge {
   private nonce: string | null = null;
@@ -21,9 +26,12 @@ class HostBridge {
     theme: "light",
     video: null,
     initialized: false,
+    artifactRaw: null,
+    artifactSeq: 0,
     epoch: 0,
   };
   private readonly subscribers = new Set<() => void>();
+  private readonly patchListeners = new Set<PatchListener>();
 
   constructor() {
     window.addEventListener("message", this.onMessage);
@@ -58,12 +66,26 @@ class HostBridge {
       case "host/video":
         this.setState({ video: data.video });
         break;
+      case "host/artifact":
+        this.setState({
+          artifactRaw: data.artifact,
+          artifactSeq: this.state.artifactSeq + 1,
+        });
+        break;
+      case "host/artifact-patch":
+        for (const listener of this.patchListeners) listener(data.patch);
+        break;
       case "host/reload":
         this.setState({ epoch: this.state.epoch + 1 });
         break;
       case "host/init":
         break;
     }
+  }
+
+  onPatch(listener: PatchListener): () => void {
+    this.patchListeners.add(listener);
+    return () => this.patchListeners.delete(listener);
   }
 
   private setState(patch: Partial<HostState>): void {

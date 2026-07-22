@@ -6,6 +6,7 @@ import {
   type RuntimeResponse,
   type Settings,
 } from "../shared/protocol";
+import { getDemoArtifact } from "../shared/demos";
 
 chrome.runtime.onInstalled.addListener(async () => {
   const existing = await chrome.storage.sync.get(SETTINGS_KEY);
@@ -38,6 +39,8 @@ async function handleRequest(message: RuntimeRequest): Promise<RuntimeResponse> 
   switch (message.type) {
     case "settings/get":
       return { type: "settings/value", settings: await readSettings() };
+    case "artifact/get":
+      return { type: "artifact/value", artifact: getDemoArtifact(message.demo, message.video) };
     case "settings/set": {
       const next = { ...(await readSettings()), ...message.patch };
       await chrome.storage.sync.set({ [SETTINGS_KEY]: next });

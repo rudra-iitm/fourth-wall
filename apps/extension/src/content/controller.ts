@@ -1,6 +1,6 @@
 import { PreviewPanel } from "./panel";
 import { getSettings, onSettingsChanged } from "../shared/settings";
-import type { Settings } from "../shared/protocol";
+import { DEFAULT_SETTINGS, type Settings } from "../shared/protocol";
 import {
   currentTheme,
   getSecondaryInner,
@@ -12,7 +12,7 @@ import {
 } from "../shared/youtube";
 
 export class InjectionController {
-  private settings: Settings = { enabled: true, collapsed: false };
+  private settings: Settings = DEFAULT_SETTINGS;
   private panel: PreviewPanel | null = null;
 
   private mountObserver: MutationObserver | null = null;
@@ -29,6 +29,7 @@ export class InjectionController {
       onSettingsChanged((next) => {
         this.settings = next;
         this.panel?.setCollapsed(next.collapsed);
+        this.panel?.setDemo(next.demo);
         this.syncRoute();
       }),
     );
@@ -99,6 +100,7 @@ export class InjectionController {
       currentTheme(),
       readVideoContext(),
       this.settings.collapsed,
+      this.settings.demo,
       {
         onCollapseChange: (collapsed) => {
           this.settings = { ...this.settings, collapsed };

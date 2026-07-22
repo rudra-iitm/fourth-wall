@@ -35,11 +35,24 @@ export default defineManifest({
   },
 
   permissions: ["storage"],
-
+  
   web_accessible_resources: [
     {
       resources: ["sandbox.html"],
       matches: ["*://www.youtube.com/*"],
     },
   ],
+
+  sandbox: {
+    pages: ["executor.html"],
+  },
+
+  content_security_policy: {
+    sandbox:
+      "sandbox allow-scripts allow-forms allow-popups allow-modals; " +
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; " +
+      "style-src 'self' 'unsafe-inline' blob:; " +
+      "img-src * data: blob:; font-src * data:; " +
+      "connect-src 'self' blob: data:; child-src 'self' blob: data:;",
+  },
 });

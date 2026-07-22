@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { getSettings, setSettings } from "../shared/settings";
-import type { Settings } from "../shared/protocol";
+import type { DemoId, Settings } from "../shared/protocol";
+
+const DEMOS: Array<{ id: DemoId; label: string; sub: string }> = [
+  { id: "studio-html", label: "Theme Studio", sub: "single-file HTML" },
+  { id: "showcase-tree", label: "Component Tree", sub: "code-free JSON" },
+];
 
 export function App() {
   const [settings, setLocal] = useState<Settings | null>(null);
@@ -40,6 +45,26 @@ export function App() {
           disabled={settings === null || !settings.enabled}
           onChange={(v) => void update({ collapsed: v })}
         />
+
+        <div className="section" data-disabled={settings === null || !settings.enabled}>
+          <span className="section-label">Preview runtime</span>
+          <div className="segmented" role="radiogroup" aria-label="Preview runtime">
+            {DEMOS.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                role="radio"
+                aria-checked={settings?.demo === d.id}
+                className="seg"
+                disabled={settings === null || !settings.enabled}
+                onClick={() => void update({ demo: d.id })}
+              >
+                <span className="seg-label">{d.label}</span>
+                <span className="seg-sub">{d.sub}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       <footer className="pop-foot">

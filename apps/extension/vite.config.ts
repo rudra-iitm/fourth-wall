@@ -9,6 +9,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         sandbox: "sandbox.html",
+        executor: "executor.html",
       },
     },
     target: "es2022",
