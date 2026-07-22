@@ -5,7 +5,6 @@ import manifest from "./manifest.config.js";
 
 export default defineConfig({
   plugins: [react(), crx({ manifest })],
-  // CRXJS uses a fixed port for the HMR websocket during `dev`.
   server: {
     port: 5173,
     strictPort: true,

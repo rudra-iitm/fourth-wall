@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 export function App() {
   const [count, setCount] = useState(0);
 
-  // Persist the counter in extension storage so it survives popup reopens.
   useEffect(() => {
     chrome.storage.local.get("count").then((result) => {
       if (typeof result.count === "number") {
