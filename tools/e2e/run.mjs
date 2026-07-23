@@ -25,7 +25,7 @@ const scenarios = [
   },
   {
     name: "neuralnet",
-    videoId: "sDv4f4s2SB8",
+    videoId: "jmmW0F0biz0",
     widgetTitle: "Neural network trainer",
   },
   {
