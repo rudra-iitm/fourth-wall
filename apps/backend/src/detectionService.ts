@@ -11,6 +11,7 @@ export interface DetectionServiceOptions {
 
 interface CacheValue {
   spec: DetectResponse["spec"];
+  transient?: boolean;
 }
 
 export class DetectionService {
@@ -28,7 +29,7 @@ export class DetectionService {
     return this.options.cacheTtlSeconds;
   }
 
-  async detect(request: DetectRequest): Promise<DetectResponse> {
+  async detect(request: DetectRequest): Promise<DetectResponse & { transient?: boolean }> {
     const key = `${request.videoId}:${request.segmentIndex}`;
     const hit = this.cache.get(key);
     if (hit) return { spec: hit.spec, cached: true };
@@ -36,14 +37,14 @@ export class DetectionService {
     const pending = this.inflight.get(key);
     if (pending) {
       const value = await pending;
-      return { spec: value.spec, cached: true };
+      return { spec: value.spec, cached: true, transient: value.transient };
     }
 
     const work = this.run(request, key);
     this.inflight.set(key, work);
     try {
       const value = await work;
-      return { spec: value.spec, cached: false };
+      return { spec: value.spec, cached: false, transient: value.transient };
     } finally {
       this.inflight.delete(key);
     }
@@ -53,13 +54,14 @@ export class DetectionService {
     const raw = await this.options.classifier
       .classify({ windowText: request.windowText, title: request.title })
       .catch(() => null);
+    if (!raw) {
+      return { spec: null, transient: true };
+    }
     let spec: DetectResponse["spec"] = null;
-    if (raw) {
-      try {
-        spec = buildSpec(raw, request.segmentIndex, this.options.segmentSeconds);
-      } catch {
-        spec = null;
-      }
+    try {
+      spec = buildSpec(raw, request.segmentIndex, this.options.segmentSeconds);
+    } catch {
+      spec = null;
     }
     const value: CacheValue = { spec };
     this.cache.set(key, value);

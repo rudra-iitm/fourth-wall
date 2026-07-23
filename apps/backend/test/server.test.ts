@@ -272,6 +272,31 @@ describe("model response validation", () => {
     expect(res.json().spec).toBeNull();
   });
 
+  it("does not cache classifier failures, so recovery is immediate", async () => {
+    let calls = 0;
+    const flaky: Classifier = {
+      name: "flaky",
+      classify: async () => {
+        calls += 1;
+        if (calls === 1) throw new Error("quota exceeded");
+        return {
+          concept: "pendulum period",
+          confidence: 0.9,
+          widgetType: "pendulum" as const,
+        };
+      },
+    };
+    const app = await makeApp({}, flaky);
+    const payload = detectBody("the pendulum period grows with length", 3);
+    const first = await app.inject({ method: "POST", url: "/v1/concepts:detect", payload });
+    expect(first.statusCode).toBe(200);
+    expect(first.json().spec).toBeNull();
+    expect(first.headers["cache-control"]).toBe("no-store");
+    const second = await app.inject({ method: "POST", url: "/v1/concepts:detect", payload });
+    expect(second.json().spec?.widgetType).toBe("pendulum");
+    expect(second.json().cached).toBe(false);
+  });
+
   it("clamps out-of-range model params to safe values", async () => {
     const wild: Classifier = {
       name: "wild",

@@ -43,7 +43,7 @@ async function fetchDetection(
     const payload: unknown = await response.json();
     const spec = (payload as { spec?: unknown })?.spec;
     const maxAgeMatch = /max-age=(\d+)/.exec(response.headers.get("cache-control") ?? "");
-    const ttlMs = maxAgeMatch?.[1] ? Number.parseInt(maxAgeMatch[1], 10) * 1000 : 3600000;
+    const ttlMs = maxAgeMatch?.[1] ? Number.parseInt(maxAgeMatch[1], 10) * 1000 : 15000;
     return {
       spec: isWidgetSpec(spec) ? spec : null,
       expiresAt: Date.now() + ttlMs,

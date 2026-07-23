@@ -69,8 +69,12 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
       return { error: "invalid_request", issues: parsed.error.issues.slice(0, 5) };
     }
     const result = await detection.detect(parsed.data);
+    if (result.transient) {
+      reply.header("cache-control", "no-store");
+      return { spec: null, cached: false };
+    }
     reply.header("cache-control", `max-age=${detection.cacheTtlSeconds}`);
-    return result;
+    return { spec: result.spec, cached: result.cached };
   });
 
   app.post("/v1/telemetry", async (request, reply) => {

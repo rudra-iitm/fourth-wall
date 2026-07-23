@@ -7,8 +7,8 @@ const DEBOUNCE_MS = 300;
 const LOOKBACK_SECONDS = 45;
 const MIN_WINDOW_CHARS = 12;
 const SEEK_JUMP_SECONDS = 2.5;
-const SCAN_INTERVAL_MS = 2500;
-const SCAN_MAX_SEGMENTS = 120;
+const SCAN_INTERVAL_MS = 4000;
+const SCAN_MAX_SEGMENTS = 90;
 
 export interface SchedulerCallbacks {
   onMaterialize(spec: WidgetSpec): void;
