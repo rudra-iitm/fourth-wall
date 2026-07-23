@@ -32,3 +32,11 @@
 - Classification model: `gemini-3.5-flash-lite` (fast-class, cheapest, ~1 s structured response fits the 2.5 s materialization budget). Configurable via `GEMINI_MODEL` env var.
 - Key lives in `apps/backend/.env` (gitignored); `.env.example` ships without it. A deterministic mock mode (`GEMINI_MOCK=1`) keeps tests hermetic.
 - Backend: Node + TypeScript + Fastify in `apps/backend` (rationale in ARCHITECTURE.md).
+
+## Phase 1 — Architecture
+
+- Single Gemini call merges detection + widget-spec generation: the spec payload is ~40 tokens, so a second generate call would add ~1 s latency for nothing. `/v1/widgets:generate` is therefore folded into `/v1/concepts:detect`.
+- Widgets render directly in the content script's Shadow DOM, not a sandboxed iframe: removes an iframe handshake + postMessage hop from the latency path, inherits YouTube theme tokens for free, and the widgets are first-party trusted code (no arbitrary generated code to sandbox).
+- Transcript source: caption tracks from the player response, fetched as `fmt=json3` by the content script with page credentials. Main-world bridge only reads the track list.
+- Segment size 15 s with a 45 s look-back window: fine enough to catch topic changes, coarse enough for effective caching.
+- `thinkingBudget: 0` on flash-lite classification calls: measured structured output ~1.0 s; thinking adds latency without accuracy gain at this task size.
