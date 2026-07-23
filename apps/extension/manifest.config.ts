@@ -21,13 +21,6 @@ export default defineManifest({
       run_at: "document_idle",
       all_frames: false,
     },
-    {
-      matches: ["*://www.youtube.com/*"],
-      js: ["src/page/bridge.ts"],
-      run_at: "document_idle",
-      all_frames: false,
-      world: "MAIN",
-    },
   ],
 
   icons: {
@@ -36,6 +29,10 @@ export default defineManifest({
     128: "icons/icon-128.png",
   },
 
-  permissions: ["storage"],
-  host_permissions: ["http://127.0.0.1:8787/*", "http://localhost:8787/*"],
+  permissions: ["scripting"],
+  host_permissions: [
+    "*://www.youtube.com/*",
+    "http://127.0.0.1:8787/*",
+    "http://localhost:8787/*",
+  ],
 });
