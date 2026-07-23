@@ -43,8 +43,13 @@ export class WidgetSurface {
     const head = document.createElement("header");
     head.className = "head";
     const pulse = document.createElement("span");
-    pulse.className = "pulse";
+    pulse.className = "pulse-wrap";
     pulse.setAttribute("aria-hidden", "true");
+    const pulseDot = document.createElement("span");
+    pulseDot.className = "pulse";
+    const pulseRing = document.createElement("span");
+    pulseRing.className = "pulse-ring";
+    pulse.append(pulseRing, pulseDot);
 
     const titles = document.createElement("div");
     titles.className = "titles";
@@ -77,14 +82,28 @@ export class WidgetSurface {
     return this.currentType;
   }
 
+  private setCaption(text: string): void {
+    if (this.captionEl.textContent === text) return;
+    if (!this.captionEl.textContent) {
+      this.captionEl.textContent = text;
+      return;
+    }
+    this.captionEl.classList.add("swap");
+    window.setTimeout(() => {
+      this.captionEl.textContent = text;
+      this.captionEl.classList.remove("swap");
+    }, 180);
+  }
+
   show(spec: WidgetSpec): void {
     const factory = widgetRegistry[spec.widgetType];
     if (!factory) return;
     if (this.currentType === spec.widgetType && this.widget) {
-      this.captionEl.textContent = spec.concept;
+      this.setCaption(spec.concept);
       this.widget.update(spec.params);
       return;
     }
+    const isSwap = this.widget !== null;
     this.widget?.destroy();
     this.bodyEl.replaceChildren();
     this.widget = factory();
@@ -92,6 +111,11 @@ export class WidgetSurface {
     this.titleEl.textContent = this.widget.title;
     this.captionEl.textContent = spec.concept;
     this.widget.mount(this.bodyEl, spec.params, this.theme);
+    this.reveal.classList.remove("closing");
+    if (isSwap) {
+      this.reveal.classList.remove("open");
+      void this.reveal.offsetHeight;
+    }
     requestAnimationFrame(() => this.reveal.classList.add("open"));
   }
 
@@ -100,7 +124,7 @@ export class WidgetSurface {
       this.show(spec);
       return;
     }
-    this.captionEl.textContent = spec.concept;
+    this.setCaption(spec.concept);
     this.widget?.update(spec.params);
   }
 
@@ -118,10 +142,12 @@ export class WidgetSurface {
   private dismiss(): void {
     const type = this.currentType;
     this.reveal.classList.remove("open");
+    this.reveal.classList.add("closing");
     window.setTimeout(() => {
+      this.reveal.classList.remove("closing");
       this.teardownWidget();
       if (type) this.callbacks.onDismiss(type);
-    }, 340);
+    }, 320);
   }
 
   private teardownWidget(): void {
