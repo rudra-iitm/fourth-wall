@@ -395,6 +395,83 @@ input:focus-visible {
   font-variant-numeric: tabular-nums;
   display: inline-block;
 }
+.ll-readout.fw-hero {
+  font-size: 2rem;
+  line-height: 2.4rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  background: linear-gradient(94deg, #1a73e8 0%, #7c3aed 55%, #d93aa5 110%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-left: auto;
+}
+.panel[data-theme="dark"] .ll-readout.fw-hero {
+  background: linear-gradient(94deg, #4fa8ff 0%, #a78bfa 55%, #f28bcb 110%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.fw-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+.fw-chips-label {
+  font-size: 1.1rem;
+  color: var(--yt-spec-text-secondary, #606060);
+  margin-right: 2px;
+}
+.panel[data-theme="dark"] .fw-chips-label {
+  color: var(--yt-spec-text-secondary, #aaa);
+}
+.fw-chip {
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 500;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+  background: var(--yt-spec-10-percent-layer, rgba(0, 0, 0, 0.05));
+  color: var(--yt-spec-text-primary, #0f0f0f);
+  transition:
+    transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background 150ms ease,
+    color 150ms ease,
+    box-shadow 200ms ease;
+}
+.fw-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+.fw-chip:active {
+  transform: scale(0.94);
+}
+.fw-chip.active {
+  background: var(--yt-spec-text-primary, #0f0f0f);
+  color: var(--yt-spec-base-background, #fff);
+}
+.panel[data-theme="dark"] .fw-chip {
+  background: var(--yt-spec-10-percent-layer, rgba(255, 255, 255, 0.1));
+  color: var(--yt-spec-text-primary, #f1f1f1);
+}
+.panel[data-theme="dark"] .fw-chip.active {
+  background: var(--yt-spec-text-primary, #f1f1f1);
+  color: #0f0f0f;
+}
+.fw-chip:focus-visible {
+  outline: 2px solid var(--yt-spec-call-to-action, #065fd4);
+  outline-offset: 1px;
+}
+.ll-btn svg {
+  width: 15px;
+  height: 15px;
+  vertical-align: -2px;
+  margin-right: 6px;
+  fill: currentColor;
+}
 .ll-readout.bump {
   animation: fw-bump 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
