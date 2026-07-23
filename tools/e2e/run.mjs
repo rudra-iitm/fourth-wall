@@ -1,5 +1,5 @@
 import { chromium } from "playwright";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
@@ -315,6 +315,7 @@ async function runScenario(context, scenario) {
 
 async function main() {
   await mkdir(evidenceDir, { recursive: true });
+  await rm(profileDir, { recursive: true, force: true });
   const context = await chromium.launchPersistentContext(profileDir, {
     headless: false,
     viewport: { width: 1440, height: 900 },
