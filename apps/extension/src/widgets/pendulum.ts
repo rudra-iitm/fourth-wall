@@ -1,18 +1,31 @@
 import type { PendulumParams, Theme, WidgetParams } from "../shared/spec.js";
-import { actionButton, controlsRow, readout, sliderField, type SliderField } from "./controls.js";
+import { AnimatedValue } from "./lab/animated.js";
+import {
+  collapsibleSection,
+  createStage,
+  energyBar,
+  iconButton,
+  parameterCard,
+  parameterGrid,
+  segmentedControl,
+  statsPanel,
+  type ParameterCard,
+  type SegmentedControl,
+} from "./lab/components.js";
 import type { WidgetModule } from "./types.js";
 
-const CANVAS_HEIGHT = 300;
+const CANVAS_HEIGHT = 380;
 const PHYSICS_DT = 1 / 240;
 
 const PLAY_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>`;
 const PAUSE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>`;
 const RESET_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>`;
+const SLOW_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 8.6l-1.2 1.8a8 8 0 0 1-.2 7.6H5.1A8 8 0 0 1 15.6 6.9l1.8-1.2A10 10 0 0 0 3.3 19a2 2 0 0 0 1.7 1h13.9a2 2 0 0 0 1.7-1 10 10 0 0 0-.2-10.4zm-9.8 6.8a2 2 0 0 0 2.8 0l5.7-8.5-8.5 5.7a2 2 0 0 0 0 2.8z"/></svg>`;
 
 const GRAVITY_PRESETS = [
-  { label: "Moon", value: 1.6 },
-  { label: "Earth", value: 9.8 },
-  { label: "Jupiter", value: 24.8 },
+  { label: "Moon", value: "1.6" },
+  { label: "Earth", value: "9.8" },
+  { label: "Jupiter", value: "24.8" },
 ];
 
 interface PendulumState {
@@ -40,6 +53,7 @@ export function createPendulumWidget(): WidgetModule {
   let theme: Theme = "dark";
   let state: PendulumState = { angle: 0, velocity: 0 };
   let running = true;
+  let slowMotion = false;
   let dragging = false;
   let rafId = 0;
   let lastFrame = 0;
@@ -47,13 +61,31 @@ export function createPendulumWidget(): WidgetModule {
 
   let canvas: HTMLCanvasElement;
   let context: CanvasRenderingContext2D | null = null;
-  let periodEl: HTMLElement;
+  let periodValueEl: HTMLElement;
   let playButton: HTMLButtonElement;
-  let lengthSlider: SliderField;
-  let massSlider: SliderField;
-  let gravitySlider: SliderField;
-  let dampingSlider: SliderField;
-  const gravityChips: HTMLButtonElement[] = [];
+  let slowButton: HTMLButtonElement;
+  let lengthCard: ParameterCard;
+  let massCard: ParameterCard;
+  let gravityCard: ParameterCard;
+  let dampingCard: ParameterCard;
+  let angleCard: ParameterCard;
+  let gravitySegment: SegmentedControl;
+
+  const angleChipValue = new AnimatedValue(0, 0.35);
+  const omegaChipValue = new AnimatedValue(0, 0.35);
+  let angleChip: { setValue(text: string): void };
+  let omegaChip: { setValue(text: string): void };
+
+  const physics = statsPanel([
+    { key: "angle", label: "Angle", format: (v) => `${v.toFixed(1)}°` },
+    { key: "omega", label: "Ang. velocity", format: (v) => `${v.toFixed(2)} rad/s` },
+    { key: "period", label: "Period", format: (v) => `${v.toFixed(2)} s` },
+    { key: "frequency", label: "Frequency", format: (v) => `${v.toFixed(2)} Hz` },
+    { key: "potential", label: "Potential", format: (v) => `${v.toFixed(2)} J` },
+    { key: "kinetic", label: "Kinetic", format: (v) => `${v.toFixed(2)} J` },
+    { key: "total", label: "Total energy", format: (v) => `${v.toFixed(2)} J` },
+  ]);
+  const energy = energyBar();
 
   function resetSwing(): void {
     state = { angle: (params.initialAngleDeg * Math.PI) / 180, velocity: 0 };
@@ -70,6 +102,15 @@ export function createPendulumWidget(): WidgetModule {
     const base = 2 * Math.PI * Math.sqrt(params.lengthMeters / params.gravity);
     const a = amplitude();
     return base * (1 + (a * a) / 16 + (11 * a ** 4) / 3072);
+  }
+
+  function potentialEnergy(): number {
+    return params.massKg * params.gravity * params.lengthMeters * (1 - Math.cos(state.angle));
+  }
+
+  function kineticEnergy(): number {
+    const speed = params.lengthMeters * state.velocity;
+    return 0.5 * params.massKg * speed * speed;
   }
 
   function acceleration(angle: number, velocity: number): number {
@@ -104,9 +145,7 @@ export function createPendulumWidget(): WidgetModule {
           plumb: "rgba(255,255,255,0.16)",
           glow: "rgba(62,166,255,0.55)",
           ambient: "rgba(62,120,255,0.07)",
-          textStrong: "rgba(255,255,255,0.82)",
           textSoft: "rgba(255,255,255,0.45)",
-          chipBg: "rgba(255,255,255,0.09)",
           protractor: "rgba(167,139,250,0.85)",
         }
       : {
@@ -120,15 +159,13 @@ export function createPendulumWidget(): WidgetModule {
           plumb: "rgba(0,0,0,0.18)",
           glow: "rgba(6,95,212,0.35)",
           ambient: "rgba(26,115,232,0.06)",
-          textStrong: "rgba(15,15,15,0.82)",
           textSoft: "rgba(15,15,15,0.45)",
-          chipBg: "rgba(0,0,0,0.05)",
           protractor: "rgba(124,58,237,0.85)",
         };
   }
 
   function stageScale(height: number): number {
-    return (height - 116) / Math.max(1.55, params.lengthMeters * 1.12);
+    return (height - 140) / Math.max(1.55, params.lengthMeters * 1.12);
   }
 
   function drawBackdrop(width: number, height: number, pivotX: number, pivotY: number): void {
@@ -136,10 +173,10 @@ export function createPendulumWidget(): WidgetModule {
     const palette = colors();
     const ambient = context.createRadialGradient(
       pivotX,
-      height * 0.55,
+      height * 0.5,
       20,
       pivotX,
-      height * 0.55,
+      height * 0.5,
       Math.max(width, height) * 0.55,
     );
     ambient.addColorStop(0, palette.ambient);
@@ -160,7 +197,7 @@ export function createPendulumWidget(): WidgetModule {
     context.setLineDash([3, 6]);
     context.beginPath();
     context.moveTo(pivotX, pivotY);
-    context.lineTo(pivotX, height - 26);
+    context.lineTo(pivotX, height - 30);
     context.stroke();
     context.setLineDash([]);
   }
@@ -168,7 +205,7 @@ export function createPendulumWidget(): WidgetModule {
   function drawProtractor(pivotX: number, pivotY: number): void {
     if (!context) return;
     const palette = colors();
-    const radius = 40;
+    const radius = 44;
     context.strokeStyle = palette.protractor;
     context.lineWidth = 2;
     context.lineCap = "round";
@@ -180,37 +217,6 @@ export function createPendulumWidget(): WidgetModule {
     }
     context.stroke();
     context.lineWidth = 1;
-    const degrees = Math.round((state.angle * 180) / Math.PI);
-    context.font = "500 12px Roboto, Arial, sans-serif";
-    context.fillStyle = palette.textStrong;
-    const side = state.angle >= 0 ? 1 : -1;
-    context.textAlign = side > 0 ? "left" : "right";
-    context.fillText(
-      `${Math.abs(degrees)}°`,
-      pivotX + side * (radius + 10) * Math.sin(Math.abs(state.angle) / 2 + 0.2),
-      pivotY + (radius + 14) * Math.cos(state.angle / 2),
-    );
-  }
-
-  function drawStatChip(width: number): void {
-    if (!context) return;
-    const palette = colors();
-    const omega = Math.abs(state.velocity);
-    const text = `θ ${Math.abs(Math.round((state.angle * 180) / Math.PI))}°  ·  ω ${omega.toFixed(1)} rad/s`;
-    context.font = "500 12px Roboto, Arial, sans-serif";
-    const paddingX = 12;
-    const textWidth = context.measureText(text).width;
-    const chipWidth = textWidth + paddingX * 2;
-    const chipHeight = 28;
-    const left = width - chipWidth - 12;
-    const top = 12;
-    context.fillStyle = palette.chipBg;
-    context.beginPath();
-    context.roundRect(left, top, chipWidth, chipHeight, 14);
-    context.fill();
-    context.fillStyle = palette.textStrong;
-    context.textAlign = "left";
-    context.fillText(text, left + paddingX, top + 18);
   }
 
   function draw(): void {
@@ -220,12 +226,12 @@ export function createPendulumWidget(): WidgetModule {
     context.clearRect(0, 0, width, height);
     const palette = colors();
     const pivotX = width / 2;
-    const pivotY = 34;
+    const pivotY = 44;
     const scale = stageScale(height);
     const rodLength = Math.max(30, params.lengthMeters * scale);
     const bobX = pivotX + rodLength * Math.sin(state.angle);
     const bobY = pivotY + rodLength * Math.cos(state.angle);
-    const bobRadius = 10 + Math.cbrt(params.massKg) * 5;
+    const bobRadius = 11 + Math.cbrt(params.massKg) * 5;
 
     drawBackdrop(width, height, pivotX, pivotY);
 
@@ -238,11 +244,12 @@ export function createPendulumWidget(): WidgetModule {
     if (running && !dragging) {
       trail.push({ x: bobX, y: bobY });
       if (trail.length > 26) trail.shift();
-    } else {
+    } else if (!dragging) {
       trail.length = 0;
     }
+    const trailBoost = dragging ? 0.5 : 0.28;
     trail.forEach((point, index) => {
-      const alpha = ((index + 1) / trail.length) * 0.28;
+      const alpha = ((index + 1) / trail.length) * trailBoost;
       const radius = 1.5 + ((index + 1) / trail.length) * 2.5;
       context!.fillStyle = `rgba(${palette.trailColor},${alpha.toFixed(3)})`;
       context!.beginPath();
@@ -261,15 +268,13 @@ export function createPendulumWidget(): WidgetModule {
 
     const midX = (pivotX + bobX) / 2;
     const midY = (pivotY + bobY) / 2;
-    const normalX = Math.cos(state.angle);
-    const normalY = -Math.sin(state.angle);
     context.font = "500 11px Roboto, Arial, sans-serif";
     context.fillStyle = palette.textSoft;
     context.textAlign = "center";
     context.fillText(
       `${params.lengthMeters.toFixed(2)} m`,
-      midX + normalX * 26,
-      midY + normalY * 26,
+      midX + Math.cos(state.angle) * 26,
+      midY - Math.sin(state.angle) * 26,
     );
 
     context.fillStyle = palette.pivot;
@@ -285,7 +290,7 @@ export function createPendulumWidget(): WidgetModule {
 
     context.save();
     context.shadowColor = palette.glow;
-    context.shadowBlur = dragging ? 28 : 15;
+    context.shadowBlur = dragging ? 30 : 15;
     const gradient = context.createRadialGradient(
       bobX - bobRadius * 0.35,
       bobY - bobRadius * 0.35,
@@ -301,15 +306,27 @@ export function createPendulumWidget(): WidgetModule {
     context.arc(bobX, bobY, bobRadius, 0, Math.PI * 2);
     context.fill();
     context.restore();
-
-    drawStatChip(width);
   }
 
-  function syncGravityChips(): void {
-    gravityChips.forEach((chip, index) => {
-      const preset = GRAVITY_PRESETS[index];
-      chip.classList.toggle("active", Math.abs((preset?.value ?? -1) - params.gravity) < 0.05);
-    });
+  function updateReadouts(): void {
+    const degrees = (state.angle * 180) / Math.PI;
+    const period = periodSeconds();
+    const potential = potentialEnergy();
+    const kinetic = kineticEnergy();
+    angleChipValue.set(Math.abs(degrees));
+    omegaChipValue.set(Math.abs(state.velocity));
+    angleChip.setValue(`${angleChipValue.tick().toFixed(0)}°`);
+    omegaChip.setValue(`${omegaChipValue.tick().toFixed(1)} rad/s`);
+    periodValueEl.textContent = `T ≈ ${period.toFixed(2)} s`;
+    physics.set("angle", degrees);
+    physics.set("omega", state.velocity);
+    physics.set("period", period);
+    physics.set("frequency", 1 / period);
+    physics.set("potential", potential);
+    physics.set("kinetic", kinetic);
+    physics.set("total", potential + kinetic);
+    physics.tick();
+    energy.set(potential, kinetic);
   }
 
   function frame(now: number): void {
@@ -317,36 +334,46 @@ export function createPendulumWidget(): WidgetModule {
     const elapsed = Math.min(0.05, (now - lastFrame) / 1000 || 0);
     lastFrame = now;
     if (running && !dragging && !document.hidden) {
-      accumulator += elapsed;
+      accumulator += elapsed * (slowMotion ? 0.25 : 1);
       while (accumulator >= PHYSICS_DT) {
         stepPhysics(PHYSICS_DT);
         accumulator -= PHYSICS_DT;
       }
     }
     draw();
-    periodEl.textContent = `T ≈ ${periodSeconds().toFixed(2)} s`;
+    updateReadouts();
   }
 
   function angleFromPointer(event: PointerEvent): number {
     const rect = canvas.getBoundingClientRect();
     const x = event.clientX - rect.left - rect.width / 2;
-    const y = event.clientY - rect.top - 34;
+    const y = event.clientY - rect.top - 44;
     return Math.atan2(x, Math.max(1, y));
+  }
+
+  function syncGravityControls(): void {
+    gravitySegment.setValue(
+      GRAVITY_PRESETS.find((preset) => Math.abs(Number(preset.value) - params.gravity) < 0.05)
+        ?.value ?? "custom",
+    );
   }
 
   function applyParams(next: PendulumParams, resetMotion: boolean): void {
     params = next;
-    lengthSlider.setValue(params.lengthMeters);
-    massSlider.setValue(params.massKg);
-    gravitySlider.setValue(params.gravity);
-    dampingSlider.setValue(params.damping);
-    syncGravityChips();
+    lengthCard.setValue(params.lengthMeters);
+    massCard.setValue(params.massKg);
+    gravityCard.setValue(params.gravity);
+    dampingCard.setValue(params.damping);
+    angleCard.setValue(params.initialAngleDeg);
+    syncGravityControls();
     if (resetMotion) resetSwing();
   }
 
   function setPlaying(next: boolean): void {
     running = next;
-    playButton.innerHTML = `${running ? PAUSE_ICON : PLAY_ICON}${running ? "Pause" : "Play"}`;
+    playButton.innerHTML = running ? PAUSE_ICON : PLAY_ICON;
+    playButton.setAttribute("aria-label", running ? "Pause simulation" : "Play simulation");
+    playButton.title = running ? "Pause" : "Play";
   }
 
   return {
@@ -356,16 +383,13 @@ export function createPendulumWidget(): WidgetModule {
       theme = initialTheme;
       params = asPendulumParams(incoming);
 
-      const stage = document.createElement("div");
-      stage.className = "ll-stage";
-      canvas = document.createElement("canvas");
-      canvas.height = CANVAS_HEIGHT * devicePixelRatio;
-      canvas.style.height = `${CANVAS_HEIGHT}px`;
+      const { stage, canvas: stageCanvas, hud } = createStage(
+        CANVAS_HEIGHT,
+        "Pendulum simulation, drag the bob to set the angle",
+      );
+      canvas = stageCanvas;
       canvas.style.touchAction = "none";
       canvas.style.cursor = "grab";
-      canvas.setAttribute("role", "img");
-      canvas.setAttribute("aria-label", "Pendulum simulation, drag the bob to set the angle");
-      stage.appendChild(canvas);
 
       canvas.addEventListener("pointerdown", (event) => {
         dragging = true;
@@ -383,18 +407,30 @@ export function createPendulumWidget(): WidgetModule {
       canvas.addEventListener("pointerup", release);
       canvas.addEventListener("pointercancel", release);
 
-      periodEl = readout("T ≈ —");
-      periodEl.classList.add("fw-hero");
-      periodEl.setAttribute("aria-label", "Current period of the pendulum");
-      playButton = actionButton("Pause", () => setPlaying(!running));
-      playButton.classList.add("primary");
-      const resetButton = actionButton("Reset", () => {
+      const leftCluster = hud.addChipCluster("top-left");
+      angleChip = hud.addChip(leftCluster, "θ");
+      omegaChip = hud.addChip(leftCluster, "ω");
+
+      const rightCluster = hud.addChipCluster("top-right");
+      const periodChip = hud.addChip(rightCluster, "Period");
+      periodValueEl = periodChip.root.querySelector(".fw-hud-value") as HTMLElement;
+      periodValueEl.classList.add("ll-readout", "fw-hero");
+      periodValueEl.setAttribute("role", "status");
+      periodValueEl.setAttribute("aria-live", "polite");
+
+      const toolbar = hud.addToolbar();
+      playButton = iconButton("Pause simulation", PAUSE_ICON, () => setPlaying(!running));
+      slowButton = iconButton("Slow motion", SLOW_ICON, () => {
+        slowMotion = !slowMotion;
+        slowButton.classList.toggle("on", slowMotion);
+      });
+      const resetButton = iconButton("Reset swing", RESET_ICON, () => {
         resetSwing();
         setPlaying(true);
       });
-      resetButton.innerHTML = `${RESET_ICON}Reset`;
+      toolbar.append(playButton, slowButton, resetButton);
 
-      lengthSlider = sliderField(
+      lengthCard = parameterCard(
         "Length",
         0.1,
         5,
@@ -405,7 +441,7 @@ export function createPendulumWidget(): WidgetModule {
           params = { ...params, lengthMeters: v };
         },
       );
-      massSlider = sliderField(
+      massCard = parameterCard(
         "Mass",
         0.1,
         10,
@@ -416,7 +452,7 @@ export function createPendulumWidget(): WidgetModule {
           params = { ...params, massKg: v };
         },
       );
-      gravitySlider = sliderField(
+      gravityCard = parameterCard(
         "Gravity",
         1,
         25,
@@ -425,10 +461,10 @@ export function createPendulumWidget(): WidgetModule {
         (v) => `${v.toFixed(1)} m/s²`,
         (v) => {
           params = { ...params, gravity: v };
-          syncGravityChips();
+          syncGravityControls();
         },
       );
-      dampingSlider = sliderField(
+      dampingCard = parameterCard(
         "Damping",
         0,
         1,
@@ -439,33 +475,38 @@ export function createPendulumWidget(): WidgetModule {
           params = { ...params, damping: v };
         },
       );
+      gravitySegment = segmentedControl("Gravity preset", GRAVITY_PRESETS, "9.8", (value) => {
+        params = { ...params, gravity: Number(value) };
+        gravityCard.setValue(params.gravity);
+      });
 
-      const chipsRow = document.createElement("div");
-      chipsRow.className = "fw-chips";
-      const chipsLabel = document.createElement("span");
-      chipsLabel.className = "fw-chips-label";
-      chipsLabel.textContent = "Gravity of";
-      chipsRow.appendChild(chipsLabel);
-      for (const preset of GRAVITY_PRESETS) {
-        const chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = "fw-chip";
-        chip.textContent = preset.label;
-        chip.setAttribute("aria-label", `Set gravity to ${preset.label}, ${preset.value} meters per second squared`);
-        chip.addEventListener("click", () => {
-          params = { ...params, gravity: preset.value };
-          gravitySlider.setValue(preset.value);
-          syncGravityChips();
-        });
-        gravityChips.push(chip);
-        chipsRow.appendChild(chip);
-      }
+      angleCard = parameterCard(
+        "Start angle",
+        5,
+        75,
+        1,
+        params.initialAngleDeg,
+        (v) => `${Math.round(v)}°`,
+        (v) => {
+          params = { ...params, initialAngleDeg: Math.round(v) };
+          resetSwing();
+        },
+      );
+
+      const advanced = document.createElement("div");
+      advanced.append(parameterGrid(angleCard.root), physics.root, energy.root);
+      physics.root.style.marginTop = "10px";
 
       container.append(
         stage,
-        controlsRow(lengthSlider.root, massSlider.root, gravitySlider.root, dampingSlider.root),
-        chipsRow,
-        controlsRow(playButton, resetButton, periodEl),
+        parameterGrid(
+          lengthCard.root,
+          massCard.root,
+          gravityCard.root,
+          dampingCard.root,
+          gravitySegment.root,
+        ),
+        collapsibleSection("Live physics", advanced, false),
       );
 
       const width = Math.max(320, container.clientWidth || 640);
@@ -475,7 +516,7 @@ export function createPendulumWidget(): WidgetModule {
       context?.scale(devicePixelRatio, devicePixelRatio);
 
       setPlaying(true);
-      syncGravityChips();
+      syncGravityControls();
       resetSwing();
       lastFrame = performance.now();
       rafId = requestAnimationFrame(frame);
