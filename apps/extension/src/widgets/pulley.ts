@@ -99,7 +99,7 @@ export function createPulleyWidget(): WidgetModule {
     const centerX = width / 2;
     const wheelY = 64;
     const wheelRadius = 40;
-    const groundY = height - 28;
+    const groundY = height - 76;
 
     const ambient = context.createRadialGradient(centerX, height * 0.45, 20, centerX, height * 0.45, width * 0.5);
     ambient.addColorStop(0, palette.ambient);
@@ -201,7 +201,7 @@ export function createPulleyWidget(): WidgetModule {
   }
 
   function atLimit(): boolean {
-    const groundY = CANVAS_HEIGHT - 28;
+    const groundY = CANVAS_HEIGHT - 76;
     const wheelY = 64;
     const baseDrop = 120;
     const heavierDown = Math.max(
