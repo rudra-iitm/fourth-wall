@@ -10,9 +10,16 @@ const SEEK_JUMP_SECONDS = 2.5;
 const SCAN_INTERVAL_MS = 4000;
 const SCAN_MAX_SEGMENTS = 90;
 
+export interface TimelineEntry {
+  segment: number;
+  type: WidgetSpec["widgetType"] | null;
+}
+
 export interface SchedulerCallbacks {
   onMaterialize(spec: WidgetSpec): void;
   onUpdate(spec: WidgetSpec): void;
+  onTimeline?(entries: TimelineEntry[], totalSegments: number): void;
+  onProgress?(fraction: number): void;
 }
 
 export interface SchedulerContext {
@@ -35,6 +42,7 @@ export class DetectionScheduler {
   private lastVideoTime = -1;
   private seekPending = false;
   private readonly prewarmed = new Set<number>();
+  private readonly timeline = new Map<number, WidgetSpec["widgetType"] | null>();
   private mountedType: WidgetSpec["widgetType"] | null = null;
   private mountedAt = 0;
   private candidateType: WidgetSpec["widgetType"] | null = null;
@@ -67,6 +75,29 @@ export class DetectionScheduler {
       this.scheduleDetection(segment);
     }
     this.maybePrewarm(segment);
+    const duration = this.context.transcript.duration;
+    if (duration > 0 && this.callbacks.onProgress) {
+      this.callbacks.onProgress(Math.min(1, time / duration));
+    }
+  }
+
+  private totalSegments(): number {
+    return Math.max(
+      1,
+      Math.ceil(this.context.transcript.duration / this.context.config.segmentSeconds),
+    );
+  }
+
+  private recordTimeline(segment: number, spec: WidgetSpec | null): void {
+    const type =
+      spec && spec.confidence >= this.context.config.minConfidence ? spec.widgetType : null;
+    if (this.timeline.get(segment) === type) return;
+    this.timeline.set(segment, type);
+    if (!this.callbacks.onTimeline) return;
+    const entries = [...this.timeline.entries()]
+      .map(([entrySegment, entryType]) => ({ segment: entrySegment, type: entryType }))
+      .sort((a, b) => a.segment - b.segment);
+    this.callbacks.onTimeline(entries, this.totalSegments());
   }
 
   private scanTick(): void {
@@ -128,8 +159,10 @@ export class DetectionScheduler {
     } catch {
       return;
     }
-    if (this.disposed || !applyToUi) return;
+    if (this.disposed) return;
     if (!response || response.type !== "detection") return;
+    this.recordTimeline(segment, response.spec);
+    if (!applyToUi) return;
     if (Math.abs(this.segmentFor(this.context.video.currentTime) - segment) > 1) return;
     this.apply(response.spec);
   }

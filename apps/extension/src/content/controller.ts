@@ -55,6 +55,8 @@ class Session {
       {
         onMaterialize: (spec) => this.materialize(spec),
         onUpdate: (spec) => this.surface?.update(spec),
+        onTimeline: (entries, totalSegments) => this.surface?.setTimeline(entries, totalSegments),
+        onProgress: (fraction) => this.surface?.setProgress(fraction),
       },
     );
     this.scheduler.start();
@@ -64,6 +66,7 @@ class Session {
     if (!this.surface) {
       this.surface = new WidgetSurface(currentTheme(), {
         onDismiss: (type) => this.handleDismiss(type),
+        onSeekSegment: (segment) => this.seekToSegment(segment),
       });
       this.attachTimer = window.setInterval(() => this.ensureAttached(), ATTACH_CHECK_MS);
     }
@@ -72,6 +75,13 @@ class Session {
     this.surface.show(spec);
     this.materializedAtMs = performance.now();
     void workerRequest({ type: "telemetry", event: "materialize", widgetType: spec.widgetType });
+  }
+
+  private seekToSegment(segment: number): void {
+    const video = getVideoElement();
+    if (!video) return;
+    video.currentTime = segment * this.config.segmentSeconds + 0.2;
+    void workerRequest({ type: "telemetry", event: "interact" });
   }
 
   private handleDismiss(type: WidgetType): void {

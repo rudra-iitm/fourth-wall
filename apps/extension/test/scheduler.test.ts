@@ -162,7 +162,7 @@ describe("detection scheduler", () => {
   it("scans the whole timeline in the background so every segment is cached", async () => {
     const harness = makeHarness(() => null, 8 * 15);
     harness.scheduler.start();
-    await vi.advanceTimersByTimeAsync(2500 * 10);
+    await vi.advanceTimersByTimeAsync(4000 * 10);
     const unique = new Set(harness.requestedSegments);
     for (let segment = 0; segment < 8; segment += 1) {
       expect(unique.has(segment)).toBe(true);

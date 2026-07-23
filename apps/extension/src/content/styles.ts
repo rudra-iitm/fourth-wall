@@ -179,6 +179,64 @@ export const surfaceStyles = `
 .body {
   padding: 4px 16px 16px;
 }
+.fw-timeline {
+  display: none;
+  position: relative;
+  margin: 0 16px 6px;
+  height: 14px;
+  align-items: center;
+}
+.fw-timeline.visible {
+  display: flex;
+  animation: fw-rise 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.fw-timeline-track {
+  position: relative;
+  width: 100%;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--yt-spec-10-percent-layer, rgba(0, 0, 0, 0.08));
+  overflow: hidden;
+  transition: height 150ms ease;
+}
+.fw-timeline:hover .fw-timeline-track {
+  height: 9px;
+}
+.fw-timeline-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0.85;
+  transition: opacity 150ms ease;
+}
+.fw-timeline-seg:disabled {
+  cursor: default;
+  background: transparent;
+}
+.fw-timeline-seg:hover:not(:disabled) {
+  opacity: 1;
+}
+.fw-timeline-seg:focus-visible {
+  outline: 2px solid var(--yt-spec-call-to-action, #065fd4);
+  outline-offset: 1px;
+}
+.fw-timeline-marker {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2.5px;
+  border-radius: 2px;
+  background: var(--yt-spec-text-primary, #0f0f0f);
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  transition: left 500ms linear;
+}
+.panel[data-theme="dark"] .fw-timeline-marker {
+  background: #ffffff;
+}
 .ll-controls {
   display: flex;
   flex-wrap: wrap;
