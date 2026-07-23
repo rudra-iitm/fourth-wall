@@ -40,3 +40,17 @@
 - Transcript source: caption tracks from the player response, fetched as `fmt=json3` by the content script with page credentials. Main-world bridge only reads the track list.
 - Segment size 15 s with a 45 s look-back window: fine enough to catch topic changes, coarse enough for effective caching.
 - `thinkingBudget: 0` on flash-lite classification calls: measured structured output ~1.0 s; thinking adds latency without accuracy gain at this task size.
+
+## Phase 6 — Browser verification
+
+- YouTube's timedtext endpoint now returns empty bodies without a `pot` (proof-of-origin) token, and `get_transcript` returns `FAILED_PRECONDITION` even for YouTube's own transcript panel in this environment. Transcript acquisition therefore uses the InnerTube `/youtubei/v1/player` endpoint with an `ANDROID` client context from the content script (same-origin), whose caption URLs are not POT-gated. Verified: 340-cue transcript fetched for the pendulum test video.
+- The InnerTube call is made from the content script, not the service worker: the same request from the extension service worker is rejected with 403 (extension origin), while page-origin requests succeed.
+- The main-world bridge and the `scripting` permission were removed entirely once transcript acquisition stopped needing page globals; the extension now requests zero API permissions beyond host permissions for youtube.com and the local backend.
+- Playwright's default `--enable-automation` flag makes YouTube's player fail with "Something went wrong"; the e2e harness strips it. Playback still fails intermittently on some very popular videos (bot heuristics); the harness recovers by reloading, and the neural-net scenario uses StatQuest's gradient-descent lecture instead of 3Blue1Brown, which tripped the check repeatedly.
+- SPA navigation is exercised through the real user flow (search box → results → watch) because YouTube's lockup sidebar cards navigate from internal data, ignoring modified hrefs. The search hop full-loads in a fresh automated profile; the results→watch hop is verified SPA (window marker survives), with exactly one injected host after navigation.
+- Measured: widget materializes ~5.1 s after playback start on cold caches (includes off-topic intro segments correctly held back by the 0.7 confidence gate); cached segments re-materialize in <20 ms; backend Gemini round trip ~1.0–1.6 s, within the 2.5 s concept-boundary budget.
+
+## Phase 7 — Hardening
+
+- `packages/eslint-config` and `packages/typescript-config` keep their react/next presets even though only `base` is consumed now: they are inert shared-config templates, and deleting them buys nothing.
+- Playwright is a root devDependency used only by `tools/e2e`; it is not part of any runtime bundle.

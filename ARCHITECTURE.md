@@ -7,60 +7,58 @@ LiveLearn watches the transcript of the YouTube video the user is watching, dete
 ```
 ┌────────────────────────────── YouTube watch page ──────────────────────────────┐
 │                                                                                │
-│  main world (page context)              isolated world (content script)        │
-│  ┌──────────────────────┐   postMessage  ┌──────────────────────────────────┐  │
-│  │ page-bridge.js       │ ─────────────▶ │ content script                   │  │
-│  │ reads player response│                │  · TranscriptClock (video time)  │  │
-│  │ from #movie_player   │                │  · SlidingWindow builder         │  │
-│  └──────────────────────┘                │  · DetectionScheduler            │  │
-│                                          │    (debounce, hysteresis, gate)  │  │
-│                                          │  · InjectionController (#below)  │  │
-│                                          │  · WidgetSurface (Shadow DOM)    │  │
-│                                          │  · Widget registry + 3 widgets   │  │
-│                                          └───────────────┬──────────────────┘  │
-└──────────────────────────────────────────────────────────┼─────────────────────┘
-                                        chrome.runtime.sendMessage
-                                                           │
-                                          ┌────────────────▼─────────────────┐
-                                          │ service worker                   │
-                                          │  · backend HTTP client           │
-                                          │  · per-video+segment LRU cache   │
-                                          │  · request coalescing            │
-                                          └────────────────┬─────────────────┘
-                                                     HTTP POST
-                                                           │
-                                          ┌────────────────▼─────────────────┐
-                                          │ backend (Fastify, apps/backend)  │
-                                          │  POST /v1/concepts:detect        │
-                                          │  GET  /healthz   GET /v1/config  │
-                                          │  · zod validation                │
-                                          │  · LRU cache (videoId+segment)   │
-                                          │  · rate limiting                 │
-                                          │  · Gemini structured output      │
-                                          └────────────────┬─────────────────┘
-                                                           │
-                                                    Gemini API
-                                              (gemini-3.5-flash-lite)
+│  isolated world (content script)                                               │
+│  ┌──────────────────────────────────────────────────────────────────────────┐  │
+│  │  · TranscriptStore  (InnerTube player call + json3 caption fetch)        │  │
+│  │  · DetectionScheduler (500 ms clock, debounce, gate, hysteresis, prewarm)│  │
+│  │  · Session / LiveLearnController (SPA navigation lifecycle)              │  │
+│  │  · WidgetSurface (Shadow DOM, native theming, materialize animation)     │  │
+│  │  · Widget registry + pendulum / flexbox / neuralnet modules              │  │
+│  └───────────────────────────────────┬──────────────────────────────────────┘  │
+└──────────────────────────────────────┼─────────────────────────────────────────┘
+                     chrome.runtime.sendMessage
+                                       │
+                      ┌────────────────▼─────────────────┐
+                      │ service worker                   │
+                      │  · backend HTTP client           │
+                      │  · per-video+segment LRU cache   │
+                      │  · request coalescing            │
+                      └────────────────┬─────────────────┘
+                                 HTTP POST
+                                       │
+                      ┌────────────────▼─────────────────┐
+                      │ backend (Fastify, apps/backend)  │
+                      │  POST /v1/concepts:detect        │
+                      │  GET  /healthz   GET /v1/config  │
+                      │  · zod validation                │
+                      │  · LRU cache (videoId+segment)   │
+                      │  · rate limiting                 │
+                      │  · Gemini structured output      │
+                      └────────────────┬─────────────────┘
+                                       │
+                                Gemini API
+                          (gemini-3.5-flash-lite)
 ```
 
 ## MV3 topology
 
-- Content script (isolated world, `document_idle`, watch pages only by URL check): owns everything user-visible — transcript alignment, detection scheduling, injection, widgets. It can `fetch` youtube.com timedtext URLs with page credentials, and can read the `<video>` element directly, so it needs no offscreen document.
-- Page-bridge script (main world): the only capability the isolated world lacks is reading page JS globals. The bridge is injected once per navigation, calls `document.getElementById("movie_player").getPlayerResponse()` (falling back to `window.ytInitialPlayerResponse`), extracts `captions.playerCaptionsTracklistRenderer.captionTracks`, and posts `{source: "livelearn", type: "captions"}` with the track list to the isolated world via `window.postMessage`. No other data crosses that boundary, and the bridge never touches the DOM.
-- Service worker: stateless request broker. Owns the backend base URL, an in-memory LRU of detection results keyed `videoId:segmentIndex`, and coalesces identical in-flight requests. Network lives here so the content script survives backend latency and the cache survives SPA navigations within a session.
-- Offscreen document: not needed — no audio capture, no DOM parsing outside the page, no clipboard.
+- Content script (isolated world, `document_idle`, watch pages only by URL check): owns everything user-visible — transcript acquisition, detection scheduling, injection, widgets. Content-script fetches to youtube.com are same-origin page requests, so no main-world bridge and no extra permissions are needed.
+- Service worker: stateless request broker for the backend. Owns the backend base URL, an in-memory LRU of detection results keyed `videoId:segmentIndex`, and coalesces identical in-flight requests. Network to the backend lives here so the cache survives SPA navigations within a session.
+- Main-world script, offscreen document: not needed. An earlier design used a main-world bridge to read `ytInitialPlayerResponse`; it was removed once transcript acquisition moved to InnerTube (below).
 
 Message contracts (all typed in `shared/messages.ts`):
 
-- page → content: `{source, type: "captions", tracks, videoId}`
-- content → worker: `{type: "detect", videoId, segmentIndex, windowText, durationHint}`
-- worker → content: `{type: "detection", spec | null, cached}`
+- content → worker: `{type: "detect", videoId, segmentIndex, windowText, title}` / `{type: "config"}` / `{type: "telemetry", event, widgetType}`
+- worker → content: `{type: "detection", spec | null, cached}` / `{type: "config", config}` / `{type: "ack"}`
 
 ## Transcript acquisition
 
-1. Primary: caption tracks from the player response (via the page bridge). Pick the first `kind != "asr"` English track, else ASR English, else the first track. Fetch `baseUrl + "&fmt=json3"` from the content script (same-origin fetch with cookies). The json3 payload gives `events[].tStartMs/dDurationMs/segs[].utf8` — exact cue timing.
-2. Fallback: if the track list is empty or the fetch fails, open nothing. A future fallback could scrape the transcript panel DOM, but a failed acquisition must always degrade to "no widget", never break the page.
-3. Alignment: a 500 ms `setInterval` poll of `video.currentTime` (cheap, robust against `timeupdate` throttling in background tabs; paused when the tab is hidden via `visibilitychange`). The active window is all cues intersecting `[t - 45 s, t]`.
+The web player's own caption URLs (`ytInitialPlayerResponse.captions...baseUrl`, the timedtext endpoint) are now gated by a proof-of-origin token (`pot`); fetching them without it returns HTTP 200 with an empty body, and the transcript-panel API (`get_transcript`) rejects sessions that fail its precondition checks. Both were verified broken empirically before landing on:
+
+1. The content script POSTs `/youtubei/v1/player` with an `ANDROID` client context (same-origin fetch, `credentials: "omit"`). The Android player response returns caption track `baseUrl`s that are not POT-gated.
+2. It picks the best track (manual English > ASR English > any manual > any), appends `fmt=json3`, and fetches exact cues: `events[].tStartMs / dDurationMs / segs[].utf8`.
+3. Three attempts with backoff; on total failure the session simply never schedules a detection — no widget, never a broken page.
+4. Alignment: a 500 ms `setInterval` reads `video.currentTime`; ticks are skipped while `document.hidden` or while the player is showing an ad (`#movie_player.ad-showing`). The canonical window for segment `k` is all cues intersecting `[(k+1)·15 − 45 s, (k+1)·15 s]`, which makes windows deterministic per segment and therefore cacheable and prewarmable.
 
 Videos without captions: the pipeline never schedules a detection; nothing is injected.
 
@@ -141,4 +139,8 @@ Node 24 + TypeScript + Fastify 5. Rationale: the repo is already a TypeScript/pn
 
 ### Gemini call shape
 
-`gemini-3.5-flash-lite`, `responseMimeType: application/json`, `responseSchema` enforcing `{concept, confidence, widgetType ∈ {pendulum, flexbox, neuralnet, none}, params}` with per-widget param objects (numeric ranges validated server-side by zod afterwards). `thinkingConfig: {thinkingBudget: 0}` — classification needs no reasoning tokens and this halves latency.
+`gemini-3.5-flash-lite`, `responseMimeType: application/json`, `responseSchema` enforcing `{concept, confidence, widgetType ∈ {pendulum, flexbox, neuralnet, none}, params}` with per-widget param objects (numeric ranges validated server-side by zod afterwards, out-of-range values clamped to safe defaults). `temperature: 0` for deterministic classification; measured round trip ≈ 1.0 s. An explicit `thinkingConfig` override was tested and rejected by this model generation, so the default is used.
+
+## Real-browser verification
+
+`tools/e2e/run.mjs` (Playwright, bundled Chromium, `--load-extension`) drives real YouTube watch pages: it verifies materialization of the correct widget per video, native theming in dark and light (toggling the `<html dark>` attribute YouTube itself uses), genuine interactivity (slider keyboard input moving the pendulum period readout, select changes rewriting the generated flexbox CSS, the neural net training with a falling loss), search-driven SPA navigation into another watch page with exactly one host and a fresh widget, and a clean extension console. Screenshots and `results.json` land in `testing-evidence/`. Chromium's default `--enable-automation` flag had to be stripped — YouTube's player refuses playback under it.

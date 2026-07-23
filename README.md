@@ -1,159 +1,83 @@
-# Turborepo starter
+# LiveLearn
 
-This Turborepo starter is maintained by the Turborepo core team.
+A self-materializing interactive companion for YouTube. While an educational video plays, LiveLearn reads the transcript in real time, detects the concept being taught right now with Gemini, and materializes a matching interactive widget natively below the player — inside YouTube's own layout, in YouTube's own visual language, in both themes.
 
-## Using this example
+Watch a pendulum lecture and a live pendulum simulator appears as the tutor starts talking about periods. Drag the bob, change length, mass, gravity and damping, and watch the period readout respond to exactly what was just explained. A CSS Flexbox tutorial materializes a Flexbox playground with live generated CSS; a neural-network explainer materializes a small network you can actually train in the page, loss readout, decision boundary and all.
 
-Run the following command:
+## How it works
 
-```sh
-npx create-turbo@latest
+```
+YouTube captions ──▶ sliding transcript window ──▶ Fastify backend ──▶ Gemini structured output
+        ▲                    (content script)          (zod, cache,        {concept, confidence,
+   InnerTube player                                  rate limit, mock)      widgetType, params}
+        │                                                                        │
+        └──── widget registry ◀── confidence gate + hysteresis ◀── service worker cache
+                   │
+        Shadow-DOM surface below the player (native yt-spec theming, 320 ms materialize)
 ```
 
-## What's inside?
+- Detection runs on 15 s transcript segments with a 45 s look-back window, cached per `videoId:segment` at both the service worker and the backend, and prewarmed one segment ahead — seeking backward re-reveals instantly with zero API calls.
+- A widget only appears above 0.7 confidence, stays at least 20 s, and is only swapped after two consecutive windows agree — no flicker, no thrash.
+- Every Gemini response is strict structured output (`responseSchema`) validated with zod; anything invalid degrades to "no widget", never to broken UI.
 
-This Turborepo includes the following packages/apps:
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design and [DECISIONS.md](DECISIONS.md) for the decision log.
 
-### Apps and Packages
+## Repository layout
 
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+| Path | What |
+| --- | --- |
+| `apps/extension` | MV3 Chrome extension (Vite + CRXJS, vanilla TS, zero runtime deps) |
+| `apps/backend` | Fastify + TypeScript backend with the Gemini classifier |
+| `tools/e2e` | Playwright harness driving real YouTube with the unpacked extension |
+| `testing-evidence/` | Screenshots + results.json from the real-browser verification |
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
-
-### Utilities
-
-This Turborepo has some additional tools already setup for you:
-
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
-
-### Build
-
-To build all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+## Backend
 
 ```sh
-cd my-turborepo
-turbo build
+cd apps/backend
+cp .env.example .env
+pnpm install
+pnpm dev
 ```
 
-Without global `turbo`, use your package manager:
+Set `GEMINI_API_KEY` in `apps/backend/.env` (get one from Google AI Studio). Without a key — or with `GEMINI_MOCK=1` — the backend runs a deterministic keyword classifier so the whole stack works offline; the health check reports which mode is active:
 
 ```sh
-cd my-turborepo
-npx turbo build
-pnpm dlx turbo build
-pnpm exec turbo build
+curl localhost:8787/healthz
 ```
 
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+Endpoints: `POST /v1/concepts:detect`, `GET /v1/config`, `GET /healthz`, `POST /v1/telemetry` (counters only, no PII). Requests are zod-validated, rate limited (60/min/IP), cached (LRU, 6 h TTL), CORS-locked to extension origins; Gemini failures always degrade to `{spec: null}`, never a 5xx.
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+Tests:
 
 ```sh
-turbo build --filter=docs
+cd apps/backend && pnpm test
 ```
 
-Without global `turbo`:
+## Extension
 
 ```sh
-npx turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
+cd apps/extension
+pnpm install
+pnpm build
 ```
 
-### Develop
+Then open `chrome://extensions`, enable Developer mode, click "Load unpacked", and select `apps/extension/dist`. Open any educational YouTube video with captions and let it play; the widget materializes below the player when the concept is confidently detected. Dismissing a widget suppresses that widget type for the rest of the video.
 
-To develop all apps and packages, run the following command:
+Configuration knobs (confidence threshold, dwell, segment size) live in the backend env (`MIN_CONFIDENCE`, `DWELL_SECONDS`, `SEGMENT_SECONDS`, `CONSISTENCY_WINDOWS`) and are served to the extension via `/v1/config`.
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+## End-to-end verification
+
+With the backend running and the extension built:
 
 ```sh
-cd my-turborepo
-turbo dev
+node tools/e2e/run.mjs
 ```
 
-Without global `turbo`, use your package manager:
+Drives real YouTube in Chromium with the unpacked extension: correct widget per video, dark and light theming, genuine slider/select/train interactions, SPA navigation without duplicates, and a clean console. Evidence lands in `testing-evidence/`.
 
-```sh
-cd my-turborepo
-npx turbo dev
-pnpm exec turbo dev
-pnpm exec turbo dev
-```
+## Troubleshooting
 
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo dev --filter=web
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-```
-
-### Remote Caching
-
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
-
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
-
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo login
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo login
-pnpm exec turbo login
-pnpm exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo link
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo link
-pnpm exec turbo link
-pnpm exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+- No widget appears: check the video has captions; check `curl localhost:8787/healthz`; give it a segment or two — off-topic intros are correctly held back by the confidence gate.
+- `mode: "mock"` in healthz: the backend didn't find `GEMINI_API_KEY` in its environment.
+- Playback errors in the e2e harness: YouTube's bot heuristics occasionally refuse playback in automated sessions; the harness reloads and recovers automatically.
