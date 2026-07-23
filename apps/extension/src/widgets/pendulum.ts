@@ -80,10 +80,30 @@ export function createPendulumWidget(): WidgetModule {
     state.velocity += ((k1v + 2 * k2v + 2 * k3v + k4v) / 6) * dt;
   }
 
+  const trail: Array<{ x: number; y: number }> = [];
+
   function colors() {
     return theme === "dark"
-      ? { rod: "#909090", bob: "#3ea6ff", pivot: "#aaaaaa", trace: "rgba(62,166,255,0.25)" }
-      : { rod: "#707070", bob: "#065fd4", pivot: "#606060", trace: "rgba(6,95,212,0.2)" };
+      ? {
+          rod: "#9a9a9a",
+          bobInner: "#7cc4ff",
+          bobOuter: "#1e88e5",
+          pivot: "#b0b0b0",
+          trace: "rgba(62,166,255,0.22)",
+          trailColor: "62,166,255",
+          tick: "rgba(255,255,255,0.10)",
+          glow: "rgba(62,166,255,0.55)",
+        }
+      : {
+          rod: "#6f6f6f",
+          bobInner: "#4a9bff",
+          bobOuter: "#0b57c9",
+          pivot: "#565656",
+          trace: "rgba(6,95,212,0.18)",
+          trailColor: "6,95,212",
+          tick: "rgba(0,0,0,0.07)",
+          glow: "rgba(6,95,212,0.35)",
+        };
   }
 
   function draw(): void {
@@ -100,11 +120,36 @@ export function createPendulumWidget(): WidgetModule {
     const bobY = pivotY + rodLength * Math.cos(state.angle);
     const bobRadius = 9 + Math.cbrt(params.massKg) * 5;
 
+    context.strokeStyle = palette.tick;
+    context.lineWidth = 1;
+    for (let meters = 1; meters <= 5; meters += 1) {
+      const radius = meters * scale;
+      if (radius > height - 40) break;
+      context.beginPath();
+      context.arc(pivotX, pivotY, radius, Math.PI / 2 - 0.22, Math.PI / 2 + 0.22);
+      context.stroke();
+    }
+
     context.strokeStyle = palette.trace;
     context.lineWidth = 1;
     context.beginPath();
     context.arc(pivotX, pivotY, rodLength, Math.PI / 2 - 1.35, Math.PI / 2 + 1.35);
     context.stroke();
+
+    if (running && !dragging) {
+      trail.push({ x: bobX, y: bobY });
+      if (trail.length > 26) trail.shift();
+    } else {
+      trail.length = 0;
+    }
+    trail.forEach((point, index) => {
+      const alpha = ((index + 1) / trail.length) * 0.28;
+      const radius = 1.5 + ((index + 1) / trail.length) * 2.5;
+      context!.fillStyle = `rgba(${palette.trailColor},${alpha.toFixed(3)})`;
+      context!.beginPath();
+      context!.arc(point.x, point.y, radius, 0, Math.PI * 2);
+      context!.fill();
+    });
 
     context.strokeStyle = palette.rod;
     context.lineWidth = 2;
@@ -115,13 +160,32 @@ export function createPendulumWidget(): WidgetModule {
 
     context.fillStyle = palette.pivot;
     context.beginPath();
-    context.arc(pivotX, pivotY, 4, 0, Math.PI * 2);
+    context.arc(pivotX, pivotY, 4.5, 0, Math.PI * 2);
     context.fill();
+    context.strokeStyle = palette.tick;
+    context.beginPath();
+    context.moveTo(pivotX - 14, pivotY - 8);
+    context.lineTo(pivotX + 14, pivotY - 8);
+    context.stroke();
 
-    context.fillStyle = palette.bob;
+    context.save();
+    context.shadowColor = palette.glow;
+    context.shadowBlur = dragging ? 26 : 14;
+    const gradient = context.createRadialGradient(
+      bobX - bobRadius * 0.35,
+      bobY - bobRadius * 0.35,
+      bobRadius * 0.15,
+      bobX,
+      bobY,
+      bobRadius,
+    );
+    gradient.addColorStop(0, palette.bobInner);
+    gradient.addColorStop(1, palette.bobOuter);
+    context.fillStyle = gradient;
     context.beginPath();
     context.arc(bobX, bobY, bobRadius, 0, Math.PI * 2);
     context.fill();
+    context.restore();
   }
 
   function frame(now: number): void {
@@ -172,8 +236,10 @@ export function createPendulumWidget(): WidgetModule {
       canvas.setAttribute("aria-label", "Pendulum simulation, drag the bob to set the angle");
       stage.appendChild(canvas);
 
+      canvas.style.cursor = "grab";
       canvas.addEventListener("pointerdown", (event) => {
         dragging = true;
+        canvas.style.cursor = "grabbing";
         canvas.setPointerCapture(event.pointerId);
         state = { angle: angleFromPointer(event), velocity: 0 };
       });
@@ -182,6 +248,7 @@ export function createPendulumWidget(): WidgetModule {
       });
       const release = () => {
         dragging = false;
+        canvas.style.cursor = "grab";
       };
       canvas.addEventListener("pointerup", release);
       canvas.addEventListener("pointercancel", release);
