@@ -100,6 +100,20 @@ Techniques: sliding windows advance every 15 s of video time (segment index = fl
 - Consistency: switching types requires the new type to win 2 consecutive windows.
 - Same-type updates: new params for the same widget type apply in place via `update()` — no re-materialization, no flicker.
 
+## Interactive Lab UI framework
+
+Widgets share a reusable component kit in `widgets/lab/` so every current and future simulation gets the same product language:
+
+- `createStage` — hero canvas with a floating HUD layer (glass metric chips with staggered entrances, plus a centered glass action toolbar).
+- `parameterCard` / `selectCard` / `parameterGrid` — Material-3-style parameter cards (uppercase label, large tabular value that springs on change, accent-filled slider) laid out in a responsive auto-fit grid.
+- `segmentedControl` — radiogroup with an animated sliding thumb, used for presets and enum params.
+- `statsPanel` + `AnimatedValue` — live telemetry cells whose numbers interpolate smoothly instead of jumping.
+- `energyBar` — animated stacked proportion bar (used for potential/kinetic energy).
+- `collapsibleSection` — progressive-disclosure region for advanced controls.
+- `iconButton` — 44 px circular Material-icon buttons with ripple, hover elevation and an active (`.on`) state.
+
+Glass surfaces use `backdrop-filter: blur(14px) saturate(1.4)` over the simulation, 1 px translucent borders and soft shadows, tuned per theme; all framework motion collapses under `prefers-reduced-motion`.
+
 ## Widget plugin architecture
 
 `shared/widgets/types.ts`:
