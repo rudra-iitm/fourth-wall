@@ -162,10 +162,28 @@ export function createNeuralnetWidget(): WidgetModule {
     epoch += 1;
   }
 
+  const lossHistory: number[] = [];
+
   function classColors() {
     return theme === "dark"
-      ? { a: [62, 166, 255] as const, b: [255, 109, 63] as const, dotA: "#3ea6ff", dotB: "#ff6d3f" }
-      : { a: [6, 95, 212] as const, b: [214, 69, 8] as const, dotA: "#065fd4", dotB: "#d64508" };
+      ? {
+          a: [62, 166, 255] as const,
+          b: [255, 109, 63] as const,
+          dotA: "#3ea6ff",
+          dotB: "#ff6d3f",
+          spark: "rgba(62,166,255,0.9)",
+          sparkFill: "rgba(62,166,255,0.15)",
+          sparkBg: "rgba(0,0,0,0.35)",
+        }
+      : {
+          a: [6, 95, 212] as const,
+          b: [214, 69, 8] as const,
+          dotA: "#065fd4",
+          dotB: "#d64508",
+          spark: "rgba(6,95,212,0.9)",
+          sparkFill: "rgba(6,95,212,0.12)",
+          sparkBg: "rgba(255,255,255,0.55)",
+        };
   }
 
   function drawBoundary(): void {
@@ -189,6 +207,48 @@ export function createNeuralnetWidget(): WidgetModule {
     gridContext.putImageData(image, 0, 0);
   }
 
+  function drawSparkline(width: number): void {
+    if (!context || lossHistory.length < 2) return;
+    const palette = classColors();
+    const sparkWidth = Math.min(180, width * 0.32);
+    const sparkHeight = 44;
+    const left = 12;
+    const top = CANVAS_HEIGHT - sparkHeight - 12;
+    context.save();
+    context.fillStyle = palette.sparkBg;
+    context.beginPath();
+    context.roundRect(left, top, sparkWidth, sparkHeight, 8);
+    context.fill();
+    const values = lossHistory.slice(-140);
+    const max = Math.max(...values);
+    const min = Math.min(...values);
+    const span = Math.max(1e-6, max - min);
+    const pointAt = (index: number) => ({
+      x: left + 8 + (index / (values.length - 1)) * (sparkWidth - 16),
+      y: top + 8 + (1 - (values[index]! - min) / span) * (sparkHeight - 16),
+    });
+    context.beginPath();
+    context.moveTo(left + 8, top + sparkHeight - 8);
+    for (let index = 0; index < values.length; index += 1) {
+      const point = pointAt(index);
+      context.lineTo(point.x, point.y);
+    }
+    context.lineTo(left + 8 + (sparkWidth - 16), top + sparkHeight - 8);
+    context.closePath();
+    context.fillStyle = palette.sparkFill;
+    context.fill();
+    context.beginPath();
+    for (let index = 0; index < values.length; index += 1) {
+      const point = pointAt(index);
+      if (index === 0) context.moveTo(point.x, point.y);
+      else context.lineTo(point.x, point.y);
+    }
+    context.strokeStyle = palette.spark;
+    context.lineWidth = 1.5;
+    context.stroke();
+    context.restore();
+  }
+
   function draw(): void {
     if (!context) return;
     const width = canvas.width / devicePixelRatio;
@@ -200,11 +260,17 @@ export function createNeuralnetWidget(): WidgetModule {
     for (const sample of samples) {
       const px = ((sample.x + 1.2) / 2.4) * width;
       const py = ((1.2 - sample.y) / 2.4) * CANVAS_HEIGHT;
-      context.fillStyle = sample.label === 1 ? palette.dotA : palette.dotB;
+      const color = sample.label === 1 ? palette.dotA : palette.dotB;
+      context.save();
+      context.shadowColor = color;
+      context.shadowBlur = 5;
+      context.fillStyle = color;
       context.beginPath();
       context.arc(px, py, 3, 0, Math.PI * 2);
       context.fill();
+      context.restore();
     }
+    drawSparkline(width);
   }
 
   function frame(): void {
@@ -212,6 +278,8 @@ export function createNeuralnetWidget(): WidgetModule {
     if (document.hidden) return;
     if (training) {
       for (let step = 0; step < STEPS_PER_FRAME; step += 1) trainStep();
+      lossHistory.push(loss);
+      if (lossHistory.length > 600) lossHistory.shift();
       lossEl.textContent = `loss ${loss.toFixed(4)} · epoch ${epoch}`;
     }
     draw();
@@ -222,6 +290,7 @@ export function createNeuralnetWidget(): WidgetModule {
     network = initNetwork(params.hiddenNeurons, seed);
     epoch = 0;
     loss = 0;
+    lossHistory.length = 0;
     lossEl.textContent = "loss — · epoch 0";
   }
 
@@ -259,6 +328,7 @@ export function createNeuralnetWidget(): WidgetModule {
         () => {
           training = !training;
           trainButton.textContent = training ? "Pause" : "Train";
+          trainButton.classList.toggle("working", training);
         },
         true,
       );
