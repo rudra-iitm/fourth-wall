@@ -79,3 +79,7 @@
 
 - The persistent e2e Chrome profile cached the extension's compiled service worker from before the widget-library expansion. That old worker's `isWidgetSpec` validator only knew pendulum/flexbox/neuralnet, so it silently discarded every pulley/projectile spec as invalid — while content scripts (loaded fresh from disk each injection) ran new code. Symptom: detections returned `spec: null` only in the e2e profile; identical requests from fresh profiles and from a direct in-worker fetch returned valid specs.
 - Fix: the harness deletes the browser profile before every run, so Chrome installs the extension (and registers its service worker) fresh. Real users are unaffected — Chrome re-registers the worker when an unpacked extension is reloaded or a store extension updates — but this is documented as a hazard for anyone iterating on the extension with a long-lived test profile.
+
+## Taxonomy sharpening side effect
+
+- After the 9-widget taxonomy landed, StatQuest's "Gradient Descent, Step-by-Step" (about linear-regression fitting) dropped from neuralnet 0.85 to 0.3–0.5: with derivative and other concepts available, Gemini correctly stops treating every mention of gradient descent as neural-network content, and the confidence gate keeps the surface empty. This is the gate working as designed. The e2e neural-net scenario now uses IBM's "Neural Networks Explained in 5 minutes" (weights, hidden layers, activations — detects 0.8–0.95 from the first segment).
