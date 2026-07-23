@@ -1,4 +1,4 @@
-import type { FlexboxParams, Theme, WidgetParams } from "../shared/spec.js";
+import type { FlexboxParams, WidgetParams } from "../shared/spec.js";
 import { actionButton, controlsRow, selectField, sliderField, type SelectField, type SliderField } from "./controls.js";
 import type { WidgetModule } from "./types.js";
 
@@ -128,7 +128,7 @@ export function createFlexboxWidget(): WidgetModule {
   return {
     id: "flexbox",
     title: "Flexbox playground",
-    mount(container, incoming, _theme: Theme) {
+    mount(container, incoming) {
       params = asFlexboxParams(incoming);
 
       const stage = document.createElement("div");
