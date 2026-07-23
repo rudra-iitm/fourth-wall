@@ -16,6 +16,9 @@ export function sliderField(
   const root = document.createElement("label");
   root.className = "ll-field";
   const caption = document.createElement("span");
+  const captionLabel = document.createTextNode(`${label}: `);
+  const valueBadge = document.createElement("b");
+  caption.append(captionLabel, valueBadge);
   const input = document.createElement("input");
   input.type = "range";
   input.min = String(min);
@@ -23,22 +26,29 @@ export function sliderField(
   input.step = String(step);
   input.value = String(value);
   input.setAttribute("aria-label", label);
-  const render = (current: number) => {
-    caption.textContent = `${label}: ${format(current)}`;
+  const render = (current: number, animate: boolean) => {
+    valueBadge.textContent = format(current);
+    const fill = max === min ? 0 : ((current - min) / (max - min)) * 100;
+    input.style.setProperty("--fw-fill", `${fill}%`);
+    if (animate) {
+      valueBadge.classList.remove("bump");
+      void valueBadge.offsetWidth;
+      valueBadge.classList.add("bump");
+    }
   };
   input.addEventListener("input", () => {
     const parsed = Number.parseFloat(input.value);
-    render(parsed);
+    render(parsed, true);
     onInput(parsed);
   });
-  render(value);
+  render(value, false);
   root.append(caption, input);
   return {
     root,
     input,
     setValue(next: number) {
       input.value = String(next);
-      render(next);
+      render(next, true);
     },
   };
 }
