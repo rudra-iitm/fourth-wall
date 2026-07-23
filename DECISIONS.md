@@ -68,3 +68,9 @@
 - Seeks bypass hysteresis entirely: an explicit jump is an unambiguous statement of intent, so the widget for the target timestamp materializes immediately from cache.
 - Background timeline scan pre-detects up to 120 segments per video at one request per 2.5 s — inside the 60/min rate limit alongside live detection, and both caches make repeat visits free. Cap documented as a gap for videos longer than ~30 min, where scanning covers the first 30 and prewarm handles the rest.
 - Scheduler behavior is locked in by extension unit tests (vitest + happy-dom, faked timers) rather than by hunting for real videos that switch topics on cue.
+
+## Gemini quota budget
+
+- Empirically measured this key's flash-lite limit: ~17 requests/minute before sustained 429s. The first timeline-scan design (one scan every 2.5 s plus per-segment prewarm plus live detections) tripped it, and 429s during two E2E scenarios starved the following ones.
+- Two-layer fix: classifier failures are transient — never cached at the backend (`cache-control: no-store`) and held only 15 s at the worker, so recovery is immediate once quota refills; and the request budget was redesigned around ~15 RPM: the separate prewarm is gone (the scan supersedes it), the scan runs every 8 s with a 12 s warmup, always picks the nearest unscanned segment ahead of the playhead, and yields whenever a live detection ran in the last 3 s. Live playback needs ~4 detections/min, leaving the scan ~7/min — comfortably inside the measured limit with headroom for seeks.
+- The e2e harness cools down 30 s between scenarios for the same reason: five videos back-to-back share one key's rolling minute window.

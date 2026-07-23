@@ -114,6 +114,7 @@ Widgets share a reusable component kit in `widgets/lab/` so every current and fu
 - `energyBar` — animated stacked proportion bar (used for potential/kinetic energy).
 - `collapsibleSection` — progressive-disclosure region for advanced controls.
 - `iconButton` — 44 px circular Material-icon buttons with ripple, hover elevation and an active (`.on`) state.
+- Concept timeline strip — a YouTube-chapters-style bar under the panel header, fed by the background timeline scan: each 15 s segment is colored by the lab it activates, a marker tracks playback live, and clicking a colored chunk seeks the video to that concept.
 
 Glass surfaces use `backdrop-filter: blur(14px) saturate(1.4)` over the simulation, 1 px translucent borders and soft shadows, tuned per theme; all framework motion collapses under `prefers-reduced-motion`.
 

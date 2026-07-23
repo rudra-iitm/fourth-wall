@@ -28,6 +28,16 @@ const scenarios = [
     videoId: "sDv4f4s2SB8",
     widgetTitle: "Neural network trainer",
   },
+  {
+    name: "pulley",
+    videoId: "teAbundrFLs",
+    widgetTitle: "Atwood machine",
+  },
+  {
+    name: "projectile",
+    videoId: "uEnUG_1TYxc",
+    widgetTitle: "Projectile motion",
+  },
 ];
 
 const results = { startedAt: new Date().toISOString(), scenarios: [], extensionConsoleErrors: [] };
@@ -196,10 +206,36 @@ async function exerciseNeuralnet(page, record) {
   if (!/loss 0\.\d+/.test(readout ?? "")) throw new Error("neural net loss readout missing");
 }
 
+async function exercisePulley(page, record) {
+  const readoutText = () => page.locator("#fourthwall-host .ll-readout").textContent();
+  const before = await readoutText();
+  const slider = page.locator('#fourthwall-host input[aria-label="Right mass"]');
+  await slider.focus();
+  await page.keyboard.press("End");
+  await page.waitForTimeout(700);
+  const after = await readoutText();
+  record.interaction = { accelBefore: before, accelAfterMaxMass: after, changed: before !== after };
+  if (before === after) throw new Error("pulley acceleration did not react to mass change");
+}
+
+async function exerciseProjectile(page, record) {
+  const readoutText = () => page.locator("#fourthwall-host .ll-readout").textContent();
+  const before = await readoutText();
+  const slider = page.locator('#fourthwall-host input[aria-label="Angle"]');
+  await slider.focus();
+  await page.keyboard.press("End");
+  await page.waitForTimeout(700);
+  const after = await readoutText();
+  record.interaction = { rangeBefore: before, rangeAtMaxAngle: after, changed: before !== after };
+  if (before === after) throw new Error("projectile range did not react to angle change");
+}
+
 const exercises = {
   pendulum: exercisePendulum,
   flexbox: exerciseFlexbox,
   neuralnet: exerciseNeuralnet,
+  pulley: exercisePulley,
+  projectile: exerciseProjectile,
 };
 
 async function runSpaNavigation(page, scenario, record) {
@@ -292,7 +328,8 @@ async function main() {
     ],
   });
   try {
-    for (const scenario of scenarios) {
+    for (const [index, scenario] of scenarios.entries()) {
+      if (index > 0) await new Promise((resolve) => setTimeout(resolve, 30000));
       await runScenario(context, scenario);
     }
   } finally {

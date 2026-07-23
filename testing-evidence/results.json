@@ -1,15 +1,15 @@
 {
-  "startedAt": "2026-07-23T18:50:25.781Z",
+  "startedAt": "2026-07-23T19:27:50.695Z",
   "scenarios": [
     {
       "name": "pendulum",
       "videoId": "uVRopOjQhcM",
-      "materializeMsFromPlayback": 3,
-      "materializeMsFromDetectionWindow": 3,
-      "caption": "pendulum period",
+      "materializeMsFromPlayback": 5067,
+      "materializeMsFromDetectionWindow": 5066,
+      "caption": "Period of a pendulum",
       "interaction": {
-        "periodBefore": "T ≈ 2.03 s",
-        "periodAfterMaxLength": "T ≈ 4.61 s",
+        "periodBefore": "T ≈ 2.04 s",
+        "periodAfterMaxLength": "T ≈ 4.60 s",
         "changed": true,
         "livePhysicsStats": 7
       },
@@ -18,16 +18,16 @@
         "markerSurvived": true,
         "hostCountAfterNavigation": 1,
         "widgetAfterNavigation": "Flexbox playground",
-        "materializeMs": 6
+        "materializeMs": 5
       },
       "status": "pass"
     },
     {
       "name": "flexbox",
       "videoId": "phWxA89Dy94",
-      "materializeMsFromPlayback": 5,
-      "materializeMsFromDetectionWindow": 5,
-      "caption": "CSS Flexbox introduction",
+      "materializeMsFromPlayback": 6,
+      "materializeMsFromDetectionWindow": 6,
+      "caption": "CSS Flexbox introduction and container setup",
       "interaction": {
         "cssUpdated": true,
         "firstItemLabel": "1 · grow 1"
@@ -37,15 +37,22 @@
     {
       "name": "neuralnet",
       "videoId": "sDv4f4s2SB8",
-      "materializeMsFromPlayback": 5074,
-      "materializeMsFromDetectionWindow": 5074,
-      "caption": "Gradient Descent",
-      "interaction": {
-        "lossReadout": "loss 0.6971 · epoch 48"
-      },
-      "status": "pass"
+      "status": "fail",
+      "error": "widget \"Neural network trainer\" never materialized"
+    },
+    {
+      "name": "pulley",
+      "videoId": "teAbundrFLs",
+      "status": "fail",
+      "error": "widget \"Atwood machine\" never materialized"
+    },
+    {
+      "name": "projectile",
+      "videoId": "uEnUG_1TYxc",
+      "status": "fail",
+      "error": "widget \"Projectile motion\" never materialized"
     }
   ],
   "extensionConsoleErrors": [],
-  "finishedAt": "2026-07-23T18:51:18.963Z"
+  "finishedAt": "2026-07-23T19:37:57.066Z"
 }

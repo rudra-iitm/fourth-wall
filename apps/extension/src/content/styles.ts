@@ -1006,5 +1006,12 @@ canvas {
   .ll-btn.working {
     animation: none;
   }
+  .fw-timeline-marker,
+  .fw-timeline-track {
+    transition: none;
+  }
+  .fw-timeline.visible {
+    animation: none;
+  }
 }
 `;

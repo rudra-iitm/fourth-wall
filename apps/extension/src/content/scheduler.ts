@@ -7,8 +7,10 @@ const DEBOUNCE_MS = 300;
 const LOOKBACK_SECONDS = 45;
 const MIN_WINDOW_CHARS = 12;
 const SEEK_JUMP_SECONDS = 2.5;
-const SCAN_INTERVAL_MS = 4000;
+const SCAN_INTERVAL_MS = 8000;
 const SCAN_MAX_SEGMENTS = 90;
+const SCAN_WARMUP_MS = 12000;
+const SCAN_YIELD_MS = 3000;
 
 export interface TimelineEntry {
   segment: number;
@@ -41,8 +43,10 @@ export class DetectionScheduler {
   private lastSegment = -1;
   private lastVideoTime = -1;
   private seekPending = false;
-  private readonly prewarmed = new Set<number>();
+  private readonly scanned = new Set<number>();
   private readonly timeline = new Map<number, WidgetSpec["widgetType"] | null>();
+  private startedAt = 0;
+  private lastLiveDetectAt = 0;
   private mountedType: WidgetSpec["widgetType"] | null = null;
   private mountedAt = 0;
   private candidateType: WidgetSpec["widgetType"] | null = null;
@@ -56,6 +60,7 @@ export class DetectionScheduler {
   ) {}
 
   start(): void {
+    this.startedAt = Date.now();
     this.timer = window.setInterval(() => this.tick(), TICK_MS);
     this.scanTimer = window.setInterval(() => this.scanTick(), SCAN_INTERVAL_MS);
     this.tick();
@@ -74,7 +79,6 @@ export class DetectionScheduler {
       this.lastSegment = segment;
       this.scheduleDetection(segment);
     }
-    this.maybePrewarm(segment);
     const duration = this.context.transcript.duration;
     if (duration > 0 && this.callbacks.onProgress) {
       this.callbacks.onProgress(Math.min(1, time / duration));
@@ -103,13 +107,17 @@ export class DetectionScheduler {
   private scanTick(): void {
     if (this.disposed || document.hidden) return;
     if (!this.context.transcript.hasCues) return;
+    if (Date.now() - this.startedAt < SCAN_WARMUP_MS) return;
+    if (Date.now() - this.lastLiveDetectAt < SCAN_YIELD_MS) return;
     const totalSegments = Math.min(
       SCAN_MAX_SEGMENTS,
       Math.ceil(this.context.transcript.duration / this.context.config.segmentSeconds),
     );
-    for (let segment = 0; segment < totalSegments; segment += 1) {
-      if (this.prewarmed.has(segment)) continue;
-      this.prewarmed.add(segment);
+    const current = this.segmentFor(this.context.video.currentTime);
+    for (let offset = 0; offset < totalSegments; offset += 1) {
+      const segment = (current + 1 + offset) % totalSegments;
+      if (this.scanned.has(segment)) continue;
+      this.scanned.add(segment);
       void this.detect(segment, false);
       return;
     }
@@ -133,19 +141,11 @@ export class DetectionScheduler {
     }, DEBOUNCE_MS);
   }
 
-  private maybePrewarm(segment: number): void {
-    const segmentSeconds = this.context.config.segmentSeconds;
-    const progress = this.context.video.currentTime / segmentSeconds - segment;
-    const next = segment + 1;
-    if (progress < 0.6 || this.prewarmed.has(next)) return;
-    if (next * segmentSeconds >= this.context.transcript.duration) return;
-    this.prewarmed.add(next);
-    void this.detect(next, false);
-  }
-
   private async detect(segment: number, applyToUi: boolean): Promise<void> {
     const windowText = this.windowFor(segment);
     if (windowText.length < MIN_WINDOW_CHARS) return;
+    if (applyToUi) this.lastLiveDetectAt = Date.now();
+    this.scanned.add(segment);
     const request: WorkerRequest = {
       type: "detect",
       videoId: this.context.videoId,
