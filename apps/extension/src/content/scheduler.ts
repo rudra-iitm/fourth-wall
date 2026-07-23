@@ -6,6 +6,9 @@ const TICK_MS = 500;
 const DEBOUNCE_MS = 300;
 const LOOKBACK_SECONDS = 45;
 const MIN_WINDOW_CHARS = 12;
+const SEEK_JUMP_SECONDS = 2.5;
+const SCAN_INTERVAL_MS = 2500;
+const SCAN_MAX_SEGMENTS = 120;
 
 export interface SchedulerCallbacks {
   onMaterialize(spec: WidgetSpec): void;
@@ -26,8 +29,11 @@ function isAdShowing(): boolean {
 
 export class DetectionScheduler {
   private timer = 0;
+  private scanTimer = 0;
   private debounceTimer = 0;
   private lastSegment = -1;
+  private lastVideoTime = -1;
+  private seekPending = false;
   private readonly prewarmed = new Set<number>();
   private mountedType: WidgetSpec["widgetType"] | null = null;
   private mountedAt = 0;
@@ -43,18 +49,40 @@ export class DetectionScheduler {
 
   start(): void {
     this.timer = window.setInterval(() => this.tick(), TICK_MS);
+    this.scanTimer = window.setInterval(() => this.scanTick(), SCAN_INTERVAL_MS);
     this.tick();
   }
 
   private tick(): void {
     if (this.disposed || document.hidden || isAdShowing()) return;
     if (!this.context.transcript.hasCues) return;
-    const segment = this.segmentFor(this.context.video.currentTime);
+    const time = this.context.video.currentTime;
+    if (this.lastVideoTime >= 0 && Math.abs(time - this.lastVideoTime) > SEEK_JUMP_SECONDS) {
+      this.seekPending = true;
+    }
+    this.lastVideoTime = time;
+    const segment = this.segmentFor(time);
     if (segment !== this.lastSegment) {
       this.lastSegment = segment;
       this.scheduleDetection(segment);
     }
     this.maybePrewarm(segment);
+  }
+
+  private scanTick(): void {
+    if (this.disposed || document.hidden) return;
+    if (!this.context.transcript.hasCues) return;
+    const totalSegments = Math.min(
+      SCAN_MAX_SEGMENTS,
+      Math.ceil(this.context.transcript.duration / this.context.config.segmentSeconds),
+    );
+    for (let segment = 0; segment < totalSegments; segment += 1) {
+      if (this.prewarmed.has(segment)) continue;
+      this.prewarmed.add(segment);
+      void this.detect(segment, false);
+      return;
+    }
+    window.clearInterval(this.scanTimer);
   }
 
   private segmentFor(time: number): number {
@@ -107,12 +135,22 @@ export class DetectionScheduler {
   }
 
   private apply(spec: WidgetSpec | null): void {
+    const wasSeek = this.seekPending;
+    this.seekPending = false;
     if (!spec || spec.confidence < this.context.config.minConfidence) {
       this.candidateType = null;
       this.candidateStreak = 0;
       return;
     }
     if (this.suppressed.has(spec.widgetType)) return;
+    if (wasSeek && this.mountedType !== null && spec.widgetType !== this.mountedType) {
+      this.mountedType = spec.widgetType;
+      this.mountedAt = Date.now();
+      this.candidateType = null;
+      this.candidateStreak = 0;
+      this.callbacks.onMaterialize(spec);
+      return;
+    }
     if (this.mountedType === null) {
       this.mountedType = spec.widgetType;
       this.mountedAt = Date.now();
@@ -156,6 +194,7 @@ export class DetectionScheduler {
   dispose(): void {
     this.disposed = true;
     window.clearInterval(this.timer);
+    window.clearInterval(this.scanTimer);
     window.clearTimeout(this.debounceTimer);
   }
 }

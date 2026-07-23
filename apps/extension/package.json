@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 0",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@crxjs/vite-plugin": "^2.7.1",
@@ -17,7 +18,9 @@
     "@types/chrome": "^0.2.2",
     "@types/node": "^22.15.3",
     "eslint": "^9.39.1",
+    "happy-dom": "^20.11.1",
     "typescript": "5.9.2",
-    "vite": "^7.3.6"
+    "vite": "^7.3.6",
+    "vitest": "^3.2.4"
   }
 }
