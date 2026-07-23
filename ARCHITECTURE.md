@@ -79,7 +79,7 @@ Videos without captions: the pipeline never schedules a detection; nothing is in
 - Shadow DOM (`mode: open`) isolates widget styles from YouTube and vice versa. YouTube's `--yt-spec-*` custom properties are defined on `html`, so they inherit through the shadow boundary: the panel styles use `var(--yt-spec-base-background)`, `--yt-spec-text-primary`, `--yt-spec-text-secondary`, `--yt-spec-10-percent-layer`, `--yt-spec-badge-chip-background` with sane fallbacks, making dark/light automatic.
 - Typography: `font-family: "Roboto", "Arial", sans-serif`, 1.2rem/1.4rem sizes matching YouTube metadata rows; 12 px border radius matching current YouTube cards; 8 px spacing rhythm.
 - Theme reactivity: a MutationObserver on `<html>`'s `dark` attribute re-applies the theme class live.
-- Materialization: the host animates `grid-template-rows: 0fr → 1fr` plus opacity/translate over 320 ms with `cubic-bezier(0.05, 0, 0, 1)` (YouTube's decelerate curve). Dismissal reverses it.
+- Materialization: the host animates `grid-template-rows: 0fr → 1fr` plus opacity/translate/scale over 420 ms with a springy `cubic-bezier(0.34, 1.4, 0.5, 1)` overshoot, header and body staggering in behind it, and a one-shot gradient sheen across the panel's top hairline. Dismissal collapses with a faster ease-in. Concept captions crossfade when the detected concept changes; all motion collapses to simple fades under `prefers-reduced-motion`.
 
 ## Latency budget (concept boundary → visible widget, target < 2.5 s)
 

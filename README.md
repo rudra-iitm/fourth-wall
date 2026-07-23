@@ -13,7 +13,7 @@ YouTube captions ──▶ sliding transcript window ──▶ Fastify backend �
         │                                                                        │
         └──── widget registry ◀── confidence gate + hysteresis ◀── service worker cache
                    │
-        Shadow-DOM surface below the player (native yt-spec theming, 320 ms materialize)
+        Shadow-DOM surface below the player (native yt-spec theming, springy materialize)
 ```
 
 - Detection runs on 15 s transcript segments with a 45 s look-back window, cached per `videoId:segment` at both the service worker and the backend, and prewarmed one segment ahead — seeking backward re-reveals instantly with zero API calls.

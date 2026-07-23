@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-07-23T17:09:04.746Z",
+  "startedAt": "2026-07-23T17:26:05.284Z",
   "scenarios": [
     {
       "name": "pendulum",
@@ -9,7 +9,7 @@
       "caption": "pendulum period",
       "interaction": {
         "periodBefore": "T ≈ 2.03 s",
-        "periodAfterMaxLength": "T ≈ 4.62 s",
+        "periodAfterMaxLength": "T ≈ 4.56 s",
         "changed": true
       },
       "spaMarkerAfterSearchHop": false,
@@ -17,16 +17,16 @@
         "markerSurvived": true,
         "hostCountAfterNavigation": 1,
         "widgetAfterNavigation": "Flexbox playground",
-        "materializeMs": 17475
+        "materializeMs": 17197
       },
       "status": "pass"
     },
     {
       "name": "flexbox",
       "videoId": "phWxA89Dy94",
-      "materializeMsFromPlayback": 5073,
-      "materializeMsFromDetectionWindow": 5073,
-      "caption": "CSS Flexbox introduction and display flex",
+      "materializeMsFromPlayback": 5,
+      "materializeMsFromDetectionWindow": 5,
+      "caption": "CSS Flexbox introduction",
       "interaction": {
         "cssUpdated": true,
         "firstItemLabel": "1 · grow 1"
@@ -36,8 +36,8 @@
     {
       "name": "neuralnet",
       "videoId": "sDv4f4s2SB8",
-      "materializeMsFromPlayback": 5050,
-      "materializeMsFromDetectionWindow": 5050,
+      "materializeMsFromPlayback": 4255,
+      "materializeMsFromDetectionWindow": 4255,
       "caption": "Gradient Descent",
       "interaction": {
         "lossReadout": "loss 0.6971 · epoch 48"
@@ -46,5 +46,5 @@
     }
   ],
   "extensionConsoleErrors": [],
-  "finishedAt": "2026-07-23T17:10:18.016Z"
+  "finishedAt": "2026-07-23T17:27:14.634Z"
 }
