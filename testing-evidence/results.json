@@ -1,15 +1,15 @@
 {
-  "startedAt": "2026-07-23T19:27:50.695Z",
+  "startedAt": "2026-07-23T21:32:44.078Z",
   "scenarios": [
     {
       "name": "pendulum",
       "videoId": "uVRopOjQhcM",
-      "materializeMsFromPlayback": 5067,
-      "materializeMsFromDetectionWindow": 5066,
+      "materializeMsFromPlayback": 6,
+      "materializeMsFromDetectionWindow": 6,
       "caption": "Period of a pendulum",
       "interaction": {
-        "periodBefore": "T ≈ 2.04 s",
-        "periodAfterMaxLength": "T ≈ 4.60 s",
+        "periodBefore": "T ≈ 2.03 s",
+        "periodAfterMaxLength": "T ≈ 4.71 s",
         "changed": true,
         "livePhysicsStats": 7
       },
@@ -18,7 +18,7 @@
         "markerSurvived": true,
         "hostCountAfterNavigation": 1,
         "widgetAfterNavigation": "Flexbox playground",
-        "materializeMs": 5
+        "materializeMs": 20262
       },
       "status": "pass"
     },
@@ -36,23 +36,42 @@
     },
     {
       "name": "neuralnet",
-      "videoId": "sDv4f4s2SB8",
-      "status": "fail",
-      "error": "widget \"Neural network trainer\" never materialized"
+      "videoId": "jmmW0F0biz0",
+      "materializeMsFromPlayback": 4,
+      "materializeMsFromDetectionWindow": 4,
+      "caption": "Neural Networks Layers",
+      "interaction": {
+        "lossReadout": "loss 0.6876 · epoch 48"
+      },
+      "status": "pass"
     },
     {
       "name": "pulley",
       "videoId": "teAbundrFLs",
-      "status": "fail",
-      "error": "widget \"Atwood machine\" never materialized"
+      "materializeMsFromPlayback": 4,
+      "materializeMsFromDetectionWindow": 4,
+      "caption": "Atwood machine pulley problem",
+      "interaction": {
+        "accelBefore": "a ≈ 3.27 m/s²",
+        "accelAfterMaxMass": "a ≈ 6.53 m/s²",
+        "changed": true
+      },
+      "status": "pass"
     },
     {
       "name": "projectile",
       "videoId": "uEnUG_1TYxc",
-      "status": "fail",
-      "error": "widget \"Projectile motion\" never materialized"
+      "materializeMsFromPlayback": 4485,
+      "materializeMsFromDetectionWindow": 4485,
+      "caption": "projectile motion time of flight",
+      "interaction": {
+        "rangeBefore": "R ≈ 63.8 m",
+        "rangeAtMaxAngle": "R ≈ 21.8 m",
+        "changed": true
+      },
+      "status": "pass"
     }
   ],
   "extensionConsoleErrors": [],
-  "finishedAt": "2026-07-23T19:37:57.066Z"
+  "finishedAt": "2026-07-23T21:36:18.819Z"
 }
