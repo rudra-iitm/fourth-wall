@@ -2,7 +2,21 @@
 
 A self-materializing interactive companion for YouTube. While an educational video plays, Fourthwall reads the transcript in real time, detects the concept being taught right now with Gemini, and materializes a matching interactive widget natively below the player — inside YouTube's own layout, in YouTube's own visual language, in both themes.
 
-Watch a pendulum lecture and a live pendulum simulator appears as the tutor starts talking about periods. Drag the bob, change length, mass, gravity and damping, and watch the period readout respond to exactly what was just explained. A CSS Flexbox tutorial materializes a Flexbox playground with live generated CSS; a neural-network explainer materializes a small network you can actually train in the page, loss readout, decision boundary and all.
+Watch a pendulum lecture and a live pendulum simulator appears as the tutor starts talking about periods. Drag the bob, change length, mass, gravity and damping, and watch the period readout respond to exactly what was just explained. The concept library covers nine interactive labs, all built on one reusable UI framework:
+
+| Lab | Concept triggers |
+| --- | --- |
+| Pendulum lab | pendulums, period, simple harmonic motion |
+| Atwood machine | pulleys, tension, connected masses |
+| Projectile motion | trajectories, launch angle, range |
+| Wave studio | wavelength, interference, standing waves |
+| Spring oscillator | Hooke's law, mass-spring systems |
+| Tangent explorer | derivatives, secants, slopes |
+| Sorting visualizer | bubble/insertion/selection/quick sort |
+| Flexbox playground | CSS Flexbox layout |
+| Neural network trainer | gradient descent, backpropagation |
+
+The playground is timestamp-dynamic: detection follows the video clock segment by segment, so when the lecture moves from pendulums to pulleys the surface swaps labs (with hysteresis so it never flickers), seeking to a different chapter re-materializes the right lab instantly from cache, and a background timeline scan pre-detects the whole video so every timestamp has its concept ready.
 
 ## How it works
 

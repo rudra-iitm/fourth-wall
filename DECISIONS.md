@@ -60,3 +60,11 @@
 - The lab UI kit is vanilla TS component factories, not React: the content script is deliberately dependency-free (61 kB bundle, no framework runtime inside YouTube's page), and the kit delivers the same composability the redesign brief asked React for. Documented trade-off: no vDOM, so components expose imperative `setValue`/`set`/`tick` handles.
 - Design research done with the ui-ux-pro-max design database: glassmorphism spec (blur 10–20 px, translucent 10–30 % fills, 1 px light borders), ease-out entrances / ease-in exits, 150–300 ms micro-interactions, animated values over jumps, 44 px touch targets, reduced-motion support. Direction chosen: YouTube-native chrome + Gemini gradient accents + glass HUD, rejecting the database's academic/cyberpunk suggestions as off-brand for a native-feeling YouTube surface.
 - Simulation-as-hero layout: metrics float over the canvas as HUD chips and the action toolbar floats at the bottom of the stage, so the stage owns the card; parameters live in cards below; advanced telemetry (7 physics metrics + energy split bar) sits behind a collapsible to keep first-glance density low.
+
+## Timeline dynamics and concept library expansion
+
+- Six new widget types (pulley, projectile, waves, spring, sorting, derivative) join the original three; each is one lab-framework module plus one backend schema entry, validating the plugin architecture.
+- Dwell default lowered 20 s → 12 s: with 15 s segments and 2-window consistency, a topic change now swaps the lab ~15–30 s after the speaker moves on, which matches how tutors actually transition; flicker protection is unchanged.
+- Seeks bypass hysteresis entirely: an explicit jump is an unambiguous statement of intent, so the widget for the target timestamp materializes immediately from cache.
+- Background timeline scan pre-detects up to 120 segments per video at one request per 2.5 s — inside the 60/min rate limit alongside live detection, and both caches make repeat visits free. Cap documented as a gap for videos longer than ~30 min, where scanning covers the first 30 and prewarm handles the rest.
+- Scheduler behavior is locked in by extension unit tests (vitest + happy-dom, faked timers) rather than by hunting for real videos that switch topics on cue.

@@ -754,13 +754,16 @@ canvas {
 .fw-segment-option {
   position: relative;
   font: inherit;
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   font-weight: 500;
   border: none;
   background: transparent;
-  padding: 7px 6px;
+  padding: 7px 4px;
   border-radius: 8px;
   cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--yt-spec-text-secondary, #606060);
   transition: color 180ms ease;
 }
@@ -937,8 +940,13 @@ canvas {
   .fw-segment-thumb,
   .fw-collapsible-region,
   .fw-energy-pe,
-  .fw-energy-ke {
+  .fw-energy-ke,
+  .fw-chip,
+  .fw-icon-btn {
     transition: none;
+  }
+  .ll-btn.working {
+    animation: none;
   }
 }
 `;

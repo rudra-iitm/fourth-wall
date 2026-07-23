@@ -93,12 +93,15 @@ Videos without captions: the pipeline never schedules a detection; nothing is in
 
 Techniques: sliding windows advance every 15 s of video time (segment index = floor(t / 15)), so detections are cacheable per `videoId:segment` at both worker and backend; the widget shell mounts immediately on spec arrival while params apply synchronously (specs are small, no streaming needed at this payload size — structured output arrives in one chunk from flash-lite in ~1 s); seeking backward hits the worker LRU and re-materializes with zero network. Prewarm: when playback crosses 60 % of the current segment, the next segment's window (transcript is known ahead of time) is speculatively detected and cached.
 
-## Detection stability (gating + hysteresis)
+## Detection stability and timeline dynamics
 
 - Confidence gate: default 0.7 (backend `minConfidence` in `/v1/config`, overridable).
-- Dwell: a mounted widget stays ≥ 20 s before it may be replaced by a different type.
-- Consistency: switching types requires the new type to win 2 consecutive windows.
+- Dwell: a mounted widget stays ≥ 12 s before it may be replaced by a different type.
+- Consistency: switching types during linear playback requires the new type to win 2 consecutive windows — a topic change swaps the lab roughly one segment after the speaker moves on, and a single disagreeing window never thrashes the surface.
+- Seek fast-path: a jump of more than 2.5 s of video time marks the next detection as authoritative — after an explicit seek the widget for that timestamp materializes immediately, bypassing dwell and consistency (the user's intent is unambiguous).
+- Timeline scan: once the transcript loads, a background scanner detects one segment every 2.5 s (up to 120 segments) through the worker and backend caches, so the whole video's concept timeline is warm — seeks land on cached specs and swap instantly with zero network.
 - Same-type updates: new params for the same widget type apply in place via `update()` — no re-materialization, no flicker.
+- The scheduler's swap/seek/suppression behavior is unit-tested in `apps/extension/test/scheduler.test.ts` with a faked clock and worker.
 
 ## Interactive Lab UI framework
 
