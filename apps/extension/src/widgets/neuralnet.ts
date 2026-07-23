@@ -1,6 +1,17 @@
 import type { NeuralnetParams, Theme, WidgetParams } from "../shared/spec.js";
-import { actionButton, controlsRow, readout, selectField, sliderField, type SelectField, type SliderField } from "./controls.js";
+import { actionButton } from "./controls.js";
+import {
+  createStage,
+  iconButton,
+  parameterCard,
+  parameterGrid,
+  segmentedControl,
+  type ParameterCard,
+  type SegmentedControl,
+} from "./lab/components.js";
 import type { WidgetModule } from "./types.js";
+
+const RESET_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>`;
 
 const CANVAS_HEIGHT = 260;
 const GRID_W = 72;
@@ -101,10 +112,10 @@ export function createNeuralnetWidget(): WidgetModule {
   gridCanvas.height = GRID_H;
   let lossEl: HTMLElement;
   let trainButton: HTMLButtonElement;
-  let rateSlider: SliderField;
-  let hiddenSlider: SliderField;
-  let activationSelect: SelectField;
-  let datasetSelect: SelectField;
+  let rateCard: ParameterCard;
+  let hiddenCard: ParameterCard;
+  let activationSegment: SegmentedControl;
+  let datasetSegment: SegmentedControl;
 
   function sanitize(incoming: WidgetParams): NeuralnetParams {
     const merged = { ...params, ...(incoming as Partial<NeuralnetParams>) };
@@ -299,10 +310,10 @@ export function createNeuralnetWidget(): WidgetModule {
     const shapeChanged =
       next.hiddenNeurons !== params.hiddenNeurons || next.activation !== params.activation;
     params = next;
-    rateSlider.setValue(params.learningRate);
-    hiddenSlider.setValue(params.hiddenNeurons);
-    activationSelect.setValue(params.activation);
-    datasetSelect.setValue(params.dataset);
+    rateCard.setValue(params.learningRate);
+    hiddenCard.setValue(params.hiddenNeurons);
+    activationSegment.setValue(params.activation);
+    datasetSegment.setValue(params.dataset);
     if (datasetChanged || shapeChanged) rebuild();
   }
 
@@ -313,16 +324,20 @@ export function createNeuralnetWidget(): WidgetModule {
       theme = initialTheme;
       params = sanitize(incoming);
 
-      const stage = document.createElement("div");
-      stage.className = "ll-stage";
-      canvas = document.createElement("canvas");
-      canvas.height = CANVAS_HEIGHT * devicePixelRatio;
-      canvas.style.height = `${CANVAS_HEIGHT}px`;
-      canvas.setAttribute("role", "img");
-      canvas.setAttribute("aria-label", "Decision boundary of the neural network over the dataset");
-      stage.appendChild(canvas);
+      const { stage, canvas: stageCanvas, hud } = createStage(
+        CANVAS_HEIGHT,
+        "Decision boundary of the neural network over the dataset",
+      );
+      canvas = stageCanvas;
 
-      lossEl = readout("loss — · epoch 0");
+      const leftCluster = hud.addChipCluster("top-left");
+      const trainingChip = hud.addChip(leftCluster, "Training", "loss — · epoch 0");
+      lossEl = trainingChip.root.querySelector(".fw-hud-value") as HTMLElement;
+      lossEl.classList.add("ll-readout");
+      lossEl.setAttribute("role", "status");
+      lossEl.setAttribute("aria-live", "polite");
+
+      const toolbar = hud.addToolbar();
       trainButton = actionButton(
         "Train",
         () => {
@@ -332,11 +347,12 @@ export function createNeuralnetWidget(): WidgetModule {
         },
         true,
       );
-      const resetButton = actionButton("Reset", () => {
+      const resetButton = iconButton("Reset network", RESET_ICON, () => {
         rebuild((Date.now() % 1000) + 1);
       });
+      toolbar.append(trainButton, resetButton);
 
-      rateSlider = sliderField(
+      rateCard = parameterCard(
         "Learning rate",
         0.01,
         3,
@@ -347,7 +363,7 @@ export function createNeuralnetWidget(): WidgetModule {
           params = { ...params, learningRate: v };
         },
       );
-      hiddenSlider = sliderField(
+      hiddenCard = parameterCard(
         "Hidden neurons",
         2,
         16,
@@ -359,19 +375,36 @@ export function createNeuralnetWidget(): WidgetModule {
           rebuild();
         },
       );
-      activationSelect = selectField("Activation", ["tanh", "relu", "sigmoid"], params.activation, (v) => {
-        params = { ...params, activation: v as NeuralnetParams["activation"] };
-        rebuild();
-      });
-      datasetSelect = selectField("Dataset", ["xor", "circles", "moons"], params.dataset, (v) => {
-        params = { ...params, dataset: v as NeuralnetParams["dataset"] };
-        rebuild();
-      });
+      activationSegment = segmentedControl(
+        "Activation",
+        [
+          { label: "tanh", value: "tanh" },
+          { label: "ReLU", value: "relu" },
+          { label: "sigmoid", value: "sigmoid" },
+        ],
+        params.activation,
+        (v) => {
+          params = { ...params, activation: v as NeuralnetParams["activation"] };
+          rebuild();
+        },
+      );
+      datasetSegment = segmentedControl(
+        "Dataset",
+        [
+          { label: "XOR", value: "xor" },
+          { label: "Circles", value: "circles" },
+          { label: "Moons", value: "moons" },
+        ],
+        params.dataset,
+        (v) => {
+          params = { ...params, dataset: v as NeuralnetParams["dataset"] };
+          rebuild();
+        },
+      );
 
       container.append(
         stage,
-        controlsRow(datasetSelect.root, hiddenSlider.root, activationSelect.root, rateSlider.root),
-        controlsRow(trainButton, resetButton, lossEl),
+        parameterGrid(datasetSegment.root, activationSegment.root, hiddenCard.root, rateCard.root),
       );
 
       const width = Math.max(320, container.clientWidth || 640);
