@@ -95,3 +95,4 @@ Drives real YouTube in Chromium with the unpacked extension: correct widget per 
 - No widget appears: check the video has captions; check `curl localhost:8787/healthz`; give it a segment or two — off-topic intros are correctly held back by the confidence gate.
 - `mode: "mock"` in healthz: the backend didn't find `GEMINI_API_KEY` in its environment.
 - Playback errors in the e2e harness: YouTube's bot heuristics occasionally refuse playback in automated sessions; the harness reloads and recovers automatically.
+- Widget appears late on free-tier Gemini keys: flash-lite free quotas allow roughly 15 requests/minute; the extension budgets for this (background scanning yields to live detection and failures are never cached), so detection recovers within a segment once the minute window refills.
