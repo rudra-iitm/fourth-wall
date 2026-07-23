@@ -29,7 +29,7 @@ export default defineManifest({
     128: "icons/icon-128.png",
   },
 
-  permissions: ["scripting"],
+  permissions: [],
   host_permissions: [
     "*://www.youtube.com/*",
     "http://127.0.0.1:8787/*",

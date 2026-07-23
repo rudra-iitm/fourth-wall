@@ -1,59 +1,82 @@
-import type { CaptionTrackInfo, WorkerRequest, WorkerResponse } from "../shared/messages.js";
-
 export interface Cue {
   start: number;
   end: number;
   text: string;
 }
 
-interface Json3Segment {
-  utf8?: string;
+interface CaptionTrackRaw {
+  baseUrl?: string;
+  languageCode?: string;
+  kind?: string;
 }
 
-interface Json3Event {
-  tStartMs?: number;
-  dDurationMs?: number;
-  segs?: Json3Segment[];
-}
-
-function pickTrack(tracks: CaptionTrackInfo[]): CaptionTrackInfo | null {
-  const english = tracks.filter((t) => t.languageCode.startsWith("en"));
-  const manualEnglish = english.find((t) => t.kind !== "asr");
+function pickCaptionTrack(tracks: CaptionTrackRaw[]): CaptionTrackRaw | null {
+  const usable = tracks.filter(
+    (track) => typeof track.baseUrl === "string" && track.baseUrl.length > 0,
+  );
+  const english = usable.filter((track) => (track.languageCode ?? "").startsWith("en"));
+  const manualEnglish = english.find((track) => track.kind !== "asr");
   if (manualEnglish) return manualEnglish;
   if (english[0]) return english[0];
-  const manual = tracks.find((t) => t.kind !== "asr");
-  return manual ?? tracks[0] ?? null;
+  const manual = usable.find((track) => track.kind !== "asr");
+  return manual ?? usable[0] ?? null;
 }
 
 function parseJson3(payload: unknown): Cue[] {
-  const events = (payload as { events?: Json3Event[] })?.events;
+  const events = (payload as { events?: Array<Record<string, unknown>> })?.events;
   if (!Array.isArray(events)) return [];
   const cues: Cue[] = [];
   for (const event of events) {
-    if (typeof event.tStartMs !== "number" || !Array.isArray(event.segs)) continue;
-    const text = event.segs
-      .map((seg) => seg.utf8 ?? "")
+    const startMs = event.tStartMs;
+    const segments = event.segs;
+    if (typeof startMs !== "number" || !Array.isArray(segments)) continue;
+    const text = segments
+      .map((segment) => (segment as { utf8?: string }).utf8 ?? "")
       .join("")
       .replace(/\s+/g, " ")
       .trim();
     if (!text) continue;
-    const start = event.tStartMs / 1000;
-    const duration = (event.dDurationMs ?? 4000) / 1000;
-    cues.push({ start, end: start + duration, text });
+    const durationMs = typeof event.dDurationMs === "number" ? event.dDurationMs : 4000;
+    cues.push({ start: startMs / 1000, end: (startMs + durationMs) / 1000, text });
   }
   return cues;
 }
 
-async function requestTracksOnce(expectedVideoId: string): Promise<CaptionTrackInfo[]> {
-  try {
-    const request: WorkerRequest = { type: "captions" };
-    const response = (await chrome.runtime.sendMessage(request)) as WorkerResponse | undefined;
-    if (!response || response.type !== "captions") return [];
-    if (response.snapshot.videoId && response.snapshot.videoId !== expectedVideoId) return [];
-    return response.snapshot.tracks;
-  } catch {
-    return [];
-  }
+async function fetchTranscriptCues(videoId: string, signal: AbortSignal): Promise<Cue[]> {
+  const playerResponse = await fetch("/youtubei/v1/player?prettyPrint=false", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    credentials: "omit",
+    signal,
+    body: JSON.stringify({
+      context: {
+        client: {
+          clientName: "ANDROID",
+          clientVersion: "20.10.38",
+          androidSdkVersion: 30,
+          hl: "en",
+        },
+      },
+      videoId,
+      contentCheckOk: true,
+      racyCheckOk: true,
+    }),
+  });
+  if (!playerResponse.ok) return [];
+  const payload = (await playerResponse.json()) as {
+    videoDetails?: { videoId?: string };
+    captions?: { playerCaptionsTracklistRenderer?: { captionTracks?: CaptionTrackRaw[] } };
+  };
+  if (payload?.videoDetails?.videoId && payload.videoDetails.videoId !== videoId) return [];
+  const track = pickCaptionTrack(
+    payload?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [],
+  );
+  if (!track?.baseUrl) return [];
+  const url = new URL(track.baseUrl, location.origin);
+  url.searchParams.set("fmt", "json3");
+  const captionResponse = await fetch(url.toString(), { credentials: "omit", signal });
+  if (!captionResponse.ok) return [];
+  return parseJson3(await captionResponse.json());
 }
 
 export class TranscriptStore {
@@ -65,40 +88,20 @@ export class TranscriptStore {
   }
 
   async load(videoId: string, signal: AbortSignal): Promise<boolean> {
-    for (let attempt = 0; attempt < 5 && !signal.aborted; attempt += 1) {
-      const tracks = await requestTracksOnce(videoId);
-      if (signal.aborted) return false;
-      if (tracks.length > 0) {
-        const track = pickTrack(tracks);
-        if (!track) return false;
-        return this.fetchCues(track, signal);
+    for (let attempt = 0; attempt < 3 && !signal.aborted; attempt += 1) {
+      try {
+        const cues = await fetchTranscriptCues(videoId, signal);
+        if (cues.length > 0) {
+          this.cues = cues;
+          this.loaded = true;
+          return true;
+        }
+      } catch {
+        if (signal.aborted) return false;
       }
-      await new Promise((resolve) => window.setTimeout(resolve, 700 * (attempt + 1)));
+      await new Promise((resolve) => window.setTimeout(resolve, 1200 * (attempt + 1)));
     }
     return false;
-  }
-
-  private async fetchCues(track: CaptionTrackInfo, signal: AbortSignal): Promise<boolean> {
-    try {
-      const url = new URL(track.baseUrl, location.origin);
-      url.searchParams.set("fmt", "json3");
-      const response = await fetch(url.toString(), { credentials: "include", signal });
-      if (!response.ok) return false;
-      const payload: unknown = await response.json();
-      this.cues = parseJson3(payload);
-      this.loaded = true;
-      return this.cues.length > 0;
-    } catch {
-      return false;
-    }
-  }
-
-  windowText(currentTime: number, lookbackSeconds: number): string {
-    const from = Math.max(0, currentTime - lookbackSeconds);
-    return this.cues
-      .filter((cue) => cue.end >= from && cue.start <= currentTime)
-      .map((cue) => cue.text)
-      .join(" ");
   }
 
   windowTextForRange(start: number, end: number): string {

@@ -1,4 +1,4 @@
-import type { CaptionSnapshot, WorkerRequest, WorkerResponse } from "../shared/messages.js";
+import type { WorkerRequest, WorkerResponse } from "../shared/messages.js";
 import { FALLBACK_CONFIG, isWidgetSpec, type DetectionConfig, type WidgetSpec } from "../shared/spec.js";
 
 const BACKEND_BASE = "http://127.0.0.1:8787";
@@ -97,57 +97,6 @@ async function handleConfig(): Promise<WorkerResponse> {
   return { type: "config", config: FALLBACK_CONFIG };
 }
 
-function readCaptionTracksInPage(): CaptionSnapshot {
-  interface TrackRaw {
-    baseUrl?: string;
-    languageCode?: string;
-    kind?: string;
-  }
-  interface PlayerResponseLike {
-    videoDetails?: { videoId?: string };
-    captions?: { playerCaptionsTracklistRenderer?: { captionTracks?: TrackRaw[] } };
-  }
-  const player = document.getElementById("movie_player") as
-    | (HTMLElement & { getPlayerResponse?: () => PlayerResponseLike | null })
-    | null;
-  const fromPlayer = player?.getPlayerResponse?.();
-  const fromWindow = (window as { ytInitialPlayerResponse?: PlayerResponseLike })
-    .ytInitialPlayerResponse;
-  const response = fromPlayer?.videoDetails?.videoId ? fromPlayer : (fromWindow ?? fromPlayer);
-  const raw = response?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
-  const tracks = Array.isArray(raw)
-    ? raw
-        .filter((track) => typeof track.baseUrl === "string" && track.baseUrl.length > 0)
-        .map((track) => ({
-          baseUrl: track.baseUrl as string,
-          languageCode: track.languageCode ?? "",
-          kind: track.kind ?? "",
-        }))
-    : [];
-  return { videoId: response?.videoDetails?.videoId ?? null, tracks };
-}
-
-async function handleCaptions(sender: chrome.runtime.MessageSender): Promise<WorkerResponse> {
-  const tabId = sender.tab?.id;
-  if (tabId === undefined) {
-    return { type: "captions", snapshot: { videoId: null, tracks: [] } };
-  }
-  try {
-    const results = await chrome.scripting.executeScript({
-      target: { tabId },
-      world: "MAIN",
-      func: readCaptionTracksInPage,
-    });
-    const snapshot = results[0]?.result as CaptionSnapshot | undefined;
-    return {
-      type: "captions",
-      snapshot: snapshot ?? { videoId: null, tracks: [] },
-    };
-  } catch {
-    return { type: "captions", snapshot: { videoId: null, tracks: [] } };
-  }
-}
-
 function handleTelemetry(request: Extract<WorkerRequest, { type: "telemetry" }>): void {
   void fetch(`${BACKEND_BASE}/v1/telemetry`, {
     method: "POST",
@@ -157,15 +106,7 @@ function handleTelemetry(request: Extract<WorkerRequest, { type: "telemetry" }>)
 }
 
 chrome.runtime.onMessage.addListener(
-  (message: WorkerRequest, sender, sendResponse: (response: WorkerResponse) => void) => {
-    if (message.type === "captions") {
-      handleCaptions(sender)
-        .then(sendResponse)
-        .catch(() =>
-          sendResponse({ type: "captions", snapshot: { videoId: null, tracks: [] } }),
-        );
-      return true;
-    }
+  (message: WorkerRequest, _sender, sendResponse: (response: WorkerResponse) => void) => {
     if (message.type === "detect") {
       handleDetect(message)
         .then(sendResponse)
