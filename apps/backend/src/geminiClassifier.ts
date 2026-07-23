@@ -5,12 +5,18 @@ import { rawDetectionSchema, type RawDetection } from "./schemas.js";
 const systemInstruction = [
   "You watch a sliding window of an educational video transcript and decide whether an interactive widget would reinforce the concept the speaker is explaining right now.",
   "Available widgets:",
-  "pendulum: a pendulum simulator with length, mass, gravity, damping, starting angle. Choose it for pendulums, oscillation, time period, simple harmonic motion.",
+  "pendulum: a swinging pendulum simulator with length, mass, gravity, damping, starting angle. Choose it for pendulums, time period of a pendulum, simple harmonic motion demonstrated with a pendulum.",
   "flexbox: a CSS Flexbox playground with flex-direction, justify-content, align-items, flex-wrap, gap, item count. Choose it for CSS Flexbox layout topics.",
-  "neuralnet: a small trainable neural network on a 2D toy dataset with hidden neuron count, learning rate, activation. Choose it for neural networks, perceptrons, gradient descent, backpropagation, decision boundaries.",
+  "neuralnet: a small trainable neural network on a 2D toy dataset with hidden neuron count, learning rate, activation. Choose it for neural networks, perceptrons, gradient descent, backpropagation, decision boundaries, machine learning training.",
+  "pulley: an Atwood machine with two masses hanging over a pulley, showing acceleration and rope tension. Choose it for pulleys, Atwood machines, tension problems, connected masses.",
+  "projectile: a projectile launcher with speed, launch angle and gravity showing the trajectory, range and peak height. Choose it for projectile motion, trajectories, kinematics of launched or thrown objects.",
+  "waves: a traveling wave visualizer with amplitude, wavelength, frequency and a mode for two-wave interference or standing waves. Choose it for waves, wavelength, frequency, superposition, interference, standing waves, sound waves.",
+  "spring: a mass on a spring oscillator with spring constant, mass, damping and amplitude. Choose it for Hooke's law, springs, spring constant, mass-spring oscillation, elastic restoring force.",
+  "sorting: a sorting algorithm visualizer animating bubble, insertion, selection or quick sort over an array of bars with comparison and swap counters. Choose it for sorting algorithms and their complexity.",
+  "derivative: a calculus explorer that draws a function with a movable point, a secant line whose width shrinks toward the tangent, and the slope value. Choose it for derivatives, tangent lines, slopes of curves, limits defining the derivative, differentiation.",
   "If the window does not clearly teach one of these concepts, return widgetType none with low confidence.",
   "confidence is your certainty that the chosen widget matches the concept being actively taught in this window.",
-  "When the speaker states concrete values (a length in meters, a specific justify-content value, a learning rate), copy them into the matching params object so the widget opens mirroring the speaker's example. Leave params you are unsure about absent.",
+  "When the speaker states concrete values (a length in meters, a mass, a launch angle, a learning rate, a specific css value), copy them into the matching params object so the widget opens mirroring the speaker's example. Leave params you are unsure about absent.",
   "concept is a short human-readable phrase naming the concept.",
 ].join("\n");
 
@@ -19,7 +25,21 @@ const responseSchema = {
   properties: {
     concept: { type: Type.STRING },
     confidence: { type: Type.NUMBER },
-    widgetType: { type: Type.STRING, enum: ["pendulum", "flexbox", "neuralnet", "none"] },
+    widgetType: {
+      type: Type.STRING,
+      enum: [
+        "pendulum",
+        "flexbox",
+        "neuralnet",
+        "pulley",
+        "projectile",
+        "waves",
+        "spring",
+        "sorting",
+        "derivative",
+        "none",
+      ],
+    },
     pendulum: {
       type: Type.OBJECT,
       properties: {
@@ -64,6 +84,56 @@ const responseSchema = {
         hiddenNeurons: { type: Type.INTEGER },
         learningRate: { type: Type.NUMBER },
         activation: { type: Type.STRING, enum: ["tanh", "relu", "sigmoid"] },
+      },
+    },
+    pulley: {
+      type: Type.OBJECT,
+      properties: {
+        massLeftKg: { type: Type.NUMBER },
+        massRightKg: { type: Type.NUMBER },
+        gravity: { type: Type.NUMBER },
+      },
+    },
+    projectile: {
+      type: Type.OBJECT,
+      properties: {
+        speed: { type: Type.NUMBER },
+        angleDeg: { type: Type.NUMBER },
+        gravity: { type: Type.NUMBER },
+      },
+    },
+    waves: {
+      type: Type.OBJECT,
+      properties: {
+        amplitude: { type: Type.NUMBER },
+        wavelength: { type: Type.NUMBER },
+        frequency: { type: Type.NUMBER },
+        mode: { type: Type.STRING, enum: ["single", "interference", "standing"] },
+      },
+    },
+    spring: {
+      type: Type.OBJECT,
+      properties: {
+        springConstant: { type: Type.NUMBER },
+        massKg: { type: Type.NUMBER },
+        damping: { type: Type.NUMBER },
+        amplitude: { type: Type.NUMBER },
+      },
+    },
+    sorting: {
+      type: Type.OBJECT,
+      properties: {
+        algorithm: { type: Type.STRING, enum: ["bubble", "insertion", "selection", "quick"] },
+        arraySize: { type: Type.INTEGER },
+        speed: { type: Type.NUMBER },
+      },
+    },
+    derivative: {
+      type: Type.OBJECT,
+      properties: {
+        functionType: { type: Type.STRING, enum: ["sine", "parabola", "cubic", "exponential"] },
+        pointX: { type: Type.NUMBER },
+        secantWidth: { type: Type.NUMBER },
       },
     },
   },

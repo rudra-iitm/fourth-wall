@@ -1,6 +1,16 @@
 import { z } from "zod";
 
-export const widgetTypes = ["pendulum", "flexbox", "neuralnet"] as const;
+export const widgetTypes = [
+  "pendulum",
+  "flexbox",
+  "neuralnet",
+  "pulley",
+  "projectile",
+  "waves",
+  "spring",
+  "sorting",
+  "derivative",
+] as const;
 export type WidgetType = (typeof widgetTypes)[number];
 
 export const detectRequestSchema = z.object({
@@ -44,24 +54,89 @@ export const neuralnetParamsSchema = z.object({
   activation: z.enum(["tanh", "relu", "sigmoid"]).catch("tanh").default("tanh"),
 });
 
+export const pulleyParamsSchema = z.object({
+  massLeftKg: z.number().min(0.1).max(10).catch(2).default(2),
+  massRightKg: z.number().min(0.1).max(10).catch(4).default(4),
+  gravity: z.number().min(1).max(25).catch(9.8).default(9.8),
+});
+
+export const projectileParamsSchema = z.object({
+  speed: z.number().min(5).max(100).catch(25).default(25),
+  angleDeg: z.number().min(10).max(80).catch(45).default(45),
+  gravity: z.number().min(1).max(25).catch(9.8).default(9.8),
+});
+
+export const wavesParamsSchema = z.object({
+  amplitude: z.number().min(5).max(50).catch(20).default(20),
+  wavelength: z.number().min(30).max(220).catch(90).default(90),
+  frequency: z.number().min(0.2).max(3).catch(1).default(1),
+  mode: z.enum(["single", "interference", "standing"]).catch("single").default("single"),
+});
+
+export const springParamsSchema = z.object({
+  springConstant: z.number().min(1).max(100).catch(20).default(20),
+  massKg: z.number().min(0.1).max(10).catch(1).default(1),
+  damping: z.number().min(0).max(1).catch(0.05).default(0.05),
+  amplitude: z.number().min(0.2).max(2).catch(1).default(1),
+});
+
+export const sortingParamsSchema = z.object({
+  algorithm: z
+    .enum(["bubble", "insertion", "selection", "quick"])
+    .catch("bubble")
+    .default("bubble"),
+  arraySize: z.number().int().min(8).max(60).catch(24).default(24),
+  speed: z.number().min(0.25).max(4).catch(1).default(1),
+});
+
+export const derivativeParamsSchema = z.object({
+  functionType: z
+    .enum(["sine", "parabola", "cubic", "exponential"])
+    .catch("parabola")
+    .default("parabola"),
+  pointX: z.number().min(-3).max(3).catch(1).default(1),
+  secantWidth: z.number().min(0.05).max(2).catch(1).default(1),
+});
+
 export type PendulumParams = z.infer<typeof pendulumParamsSchema>;
 export type FlexboxParams = z.infer<typeof flexboxParamsSchema>;
 export type NeuralnetParams = z.infer<typeof neuralnetParamsSchema>;
-export type WidgetParams = PendulumParams | FlexboxParams | NeuralnetParams;
+export type WidgetParams =
+  | PendulumParams
+  | FlexboxParams
+  | NeuralnetParams
+  | z.infer<typeof pulleyParamsSchema>
+  | z.infer<typeof projectileParamsSchema>
+  | z.infer<typeof wavesParamsSchema>
+  | z.infer<typeof springParamsSchema>
+  | z.infer<typeof sortingParamsSchema>
+  | z.infer<typeof derivativeParamsSchema>;
 
 export const paramsSchemaByType = {
   pendulum: pendulumParamsSchema,
   flexbox: flexboxParamsSchema,
   neuralnet: neuralnetParamsSchema,
+  pulley: pulleyParamsSchema,
+  projectile: projectileParamsSchema,
+  waves: wavesParamsSchema,
+  spring: springParamsSchema,
+  sorting: sortingParamsSchema,
+  derivative: derivativeParamsSchema,
 } as const;
 
 export const rawDetectionSchema = z.object({
   concept: z.string().min(1).max(200),
   confidence: z.number().min(0).max(1),
-  widgetType: z.enum(["pendulum", "flexbox", "neuralnet", "none"]),
+  widgetType: z.enum([...widgetTypes, "none"]),
   pendulum: pendulumParamsSchema.partial().optional(),
   flexbox: flexboxParamsSchema.partial().optional(),
   neuralnet: neuralnetParamsSchema.partial().optional(),
+  pulley: pulleyParamsSchema.partial().optional(),
+  projectile: projectileParamsSchema.partial().optional(),
+  waves: wavesParamsSchema.partial().optional(),
+  spring: springParamsSchema.partial().optional(),
+  sorting: sortingParamsSchema.partial().optional(),
+  derivative: derivativeParamsSchema.partial().optional(),
 });
 export type RawDetection = z.infer<typeof rawDetectionSchema>;
 
@@ -69,7 +144,7 @@ export const widgetSpecSchema = z.object({
   concept: z.string(),
   confidence: z.number().min(0).max(1),
   widgetType: z.enum(widgetTypes),
-  params: z.union([pendulumParamsSchema, flexboxParamsSchema, neuralnetParamsSchema]),
+  params: z.record(z.string(), z.unknown()),
   segmentStart: z.number(),
   segmentEnd: z.number(),
 });

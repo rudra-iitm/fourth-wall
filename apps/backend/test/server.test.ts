@@ -37,7 +37,7 @@ describe("config", () => {
     const res = await app.inject({ method: "GET", url: "/v1/config" });
     expect(res.json()).toMatchObject({
       minConfidence: 0.8,
-      dwellSeconds: 20,
+      dwellSeconds: 12,
       segmentSeconds: 15,
       consistencyWindows: 2,
     });
@@ -112,6 +112,90 @@ describe("concepts:detect classification", () => {
     const { spec } = res.json();
     expect(spec.widgetType).toBe("neuralnet");
     expect(spec.params.hiddenNeurons).toBe(6);
+  });
+
+  it("detects an atwood machine with both masses", async () => {
+    const app = await makeApp();
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/concepts:detect",
+      payload: detectBody(
+        "consider a pulley with a 2 kg mass on one side and a 4 kg mass on the other, the tension in the rope",
+      ),
+    });
+    const { spec } = res.json();
+    expect(spec.widgetType).toBe("pulley");
+    expect(spec.params.massLeftKg).toBe(2);
+    expect(spec.params.massRightKg).toBe(4);
+  });
+
+  it("detects projectile motion with the stated angle", async () => {
+    const app = await makeApp();
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/concepts:detect",
+      payload: detectBody(
+        "we launch the projectile at 30 degrees and trace its trajectory to find the range",
+      ),
+    });
+    const { spec } = res.json();
+    expect(spec.widgetType).toBe("projectile");
+    expect(spec.params.angleDeg).toBe(30);
+  });
+
+  it("detects standing waves", async () => {
+    const app = await makeApp();
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/concepts:detect",
+      payload: detectBody(
+        "when the reflected wave meets the incoming wave you get a standing wave with fixed nodes and a set wavelength",
+      ),
+    });
+    const { spec } = res.json();
+    expect(spec.widgetType).toBe("waves");
+    expect(spec.params.mode).toBe("standing");
+  });
+
+  it("detects hooke's law with a spring", async () => {
+    const app = await makeApp();
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/concepts:detect",
+      payload: detectBody(
+        "hooke's law says the restoring force of the spring is proportional to displacement, with spring constant k of 20",
+      ),
+    });
+    const { spec } = res.json();
+    expect(spec.widgetType).toBe("spring");
+    expect(spec.params.springConstant).toBe(20);
+  });
+
+  it("detects a sorting algorithm lesson", async () => {
+    const app = await makeApp();
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/concepts:detect",
+      payload: detectBody(
+        "bubble sort compares adjacent elements and swaps them until the array is sorted",
+      ),
+    });
+    const { spec } = res.json();
+    expect(spec.widgetType).toBe("sorting");
+    expect(spec.params.algorithm).toBe("bubble");
+  });
+
+  it("detects derivatives with the tangent explorer", async () => {
+    const app = await makeApp();
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/concepts:detect",
+      payload: detectBody(
+        "the derivative is the slope of the tangent line as the secant width shrinks to zero",
+      ),
+    });
+    const { spec } = res.json();
+    expect(spec.widgetType).toBe("derivative");
   });
 
   it("returns a null spec for off-topic content", async () => {

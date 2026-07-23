@@ -8,7 +8,7 @@ const envSchema = z.object({
   GEMINI_MOCK: z.coerce.boolean().default(false),
   GEMINI_TIMEOUT_MS: z.coerce.number().int().min(500).max(30000).default(8000),
   MIN_CONFIDENCE: z.coerce.number().min(0).max(1).default(0.7),
-  DWELL_SECONDS: z.coerce.number().int().min(0).max(300).default(20),
+  DWELL_SECONDS: z.coerce.number().int().min(0).max(300).default(12),
   SEGMENT_SECONDS: z.coerce.number().int().min(5).max(120).default(15),
   CONSISTENCY_WINDOWS: z.coerce.number().int().min(1).max(10).default(2),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(60),
