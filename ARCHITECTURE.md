@@ -1,6 +1,6 @@
-# LiveLearn Architecture
+# Fourthwall Architecture
 
-LiveLearn watches the transcript of the YouTube video the user is watching, detects the concept being taught in the current segment, and materializes a matching interactive widget natively below the player.
+Fourthwall watches the transcript of the YouTube video the user is watching, detects the concept being taught in the current segment, and materializes a matching interactive widget natively below the player.
 
 ## Component map
 
@@ -11,7 +11,7 @@ LiveLearn watches the transcript of the YouTube video the user is watching, dete
 │  ┌──────────────────────────────────────────────────────────────────────────┐  │
 │  │  · TranscriptStore  (InnerTube player call + json3 caption fetch)        │  │
 │  │  · DetectionScheduler (500 ms clock, debounce, gate, hysteresis, prewarm)│  │
-│  │  · Session / LiveLearnController (SPA navigation lifecycle)              │  │
+│  │  · Session / FourthwallController (SPA navigation lifecycle)             │  │
 │  │  · WidgetSurface (Shadow DOM, native theming, materialize animation)     │  │
 │  │  · Widget registry + pendulum / flexbox / neuralnet modules              │  │
 │  └───────────────────────────────────┬──────────────────────────────────────┘  │
@@ -66,8 +66,8 @@ Videos without captions: the pipeline never schedules a detection; nothing is in
 
 - `yt-navigate-finish` (fired by the YouTube app after every SPA route change) is the primary signal; `yt-page-data-updated` is a belt-and-braces secondary.
 - Watch → non-watch: full teardown (widget destroyed, observers disconnected, transcript state cleared).
-- Watch → watch (videoId change): teardown + re-init, including re-injecting the page bridge request for the new player response.
-- Defensive fallback: if the container is removed by a YouTube re-render (detected via `isConnected` checks on the poll tick plus a MutationObserver on `ytd-watch-flexy`), the surface re-mounts idempotently. A single `#livelearn-host` id guarantees no duplicates.
+- Watch → watch (videoId change): teardown + re-init, including a fresh transcript fetch for the new video.
+- Defensive fallback: if the container is removed by a YouTube re-render (detected via `isConnected` checks on the poll tick plus a MutationObserver on `ytd-watch-flexy`), the surface re-mounts idempotently. A single `#fourthwall-host` id guarantees no duplicates.
 
 ## Native injection strategy
 

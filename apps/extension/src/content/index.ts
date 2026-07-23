@@ -1,6 +1,6 @@
-import { LiveLearnController } from "./controller.js";
+import { FourthwallController } from "./controller.js";
 
-const FLAG = "__liveLearnInjected__";
+const FLAG = "__fourthwallInjected__";
 type Flagged = typeof window & { [FLAG]?: boolean };
 
 function bootstrap(): void {
@@ -9,7 +9,7 @@ function bootstrap(): void {
   if (window.top !== window.self) return;
   w[FLAG] = true;
 
-  const controller = new LiveLearnController();
+  const controller = new FourthwallController();
   void controller.start();
 
   window.addEventListener("pagehide", () => controller.dispose(), { once: true });

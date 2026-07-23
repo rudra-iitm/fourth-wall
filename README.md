@@ -1,6 +1,6 @@
-# LiveLearn
+# Fourthwall
 
-A self-materializing interactive companion for YouTube. While an educational video plays, LiveLearn reads the transcript in real time, detects the concept being taught right now with Gemini, and materializes a matching interactive widget natively below the player — inside YouTube's own layout, in YouTube's own visual language, in both themes.
+A self-materializing interactive companion for YouTube. While an educational video plays, Fourthwall reads the transcript in real time, detects the concept being taught right now with Gemini, and materializes a matching interactive widget natively below the player — inside YouTube's own layout, in YouTube's own visual language, in both themes.
 
 Watch a pendulum lecture and a live pendulum simulator appears as the tutor starts talking about periods. Drag the bob, change length, mass, gravity and damping, and watch the period readout respond to exactly what was just explained. A CSS Flexbox tutorial materializes a Flexbox playground with live generated CSS; a neural-network explainer materializes a small network you can actually train in the page, loss readout, decision boundary and all.
 

@@ -23,7 +23,7 @@ export class WidgetSurface {
   constructor(theme: Theme, private readonly callbacks: SurfaceCallbacks) {
     this.theme = theme;
     this.host = document.createElement("div");
-    this.host.id = "livelearn-host";
+    this.host.id = "fourthwall-host";
     const root = this.host.attachShadow({ mode: "open" });
 
     const style = document.createElement("style");

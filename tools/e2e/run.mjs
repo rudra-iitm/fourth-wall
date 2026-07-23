@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const distDir = path.join(repoRoot, "apps", "extension", "dist");
 const evidenceDir = path.join(repoRoot, "testing-evidence");
-const profileDir = path.join(os.tmpdir(), "livelearn-e2e-profile");
+const profileDir = path.join(os.tmpdir(), "fourthwall-e2e-profile");
 
 const scenarios = [
   {
@@ -121,7 +121,7 @@ async function setTheme(page, dark) {
 
 async function waitForWidget(page, title, timeoutMs, rate) {
   const start = Date.now();
-  const titleLocator = page.locator("#livelearn-host .title");
+  const titleLocator = page.locator("#fourthwall-host .title");
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const text = await titleLocator.textContent({ timeout: 500 }).catch(() => null);
@@ -142,16 +142,16 @@ async function waitForWidget(page, title, timeoutMs, rate) {
 }
 
 async function screenshotWidget(page, fileName) {
-  await page.locator("#livelearn-host").scrollIntoViewIfNeeded();
+  await page.locator("#fourthwall-host").scrollIntoViewIfNeeded();
   await page.waitForTimeout(600);
   await page.screenshot({ path: path.join(evidenceDir, fileName) });
 }
 
 async function exercisePendulum(page, record) {
   const readoutText = () =>
-    page.locator("#livelearn-host .ll-readout").textContent();
+    page.locator("#fourthwall-host .ll-readout").textContent();
   const before = await readoutText();
-  const slider = page.locator('#livelearn-host input[aria-label="Length"]');
+  const slider = page.locator('#fourthwall-host input[aria-label="Length"]');
   await slider.focus();
   await page.keyboard.press("End");
   await page.waitForTimeout(700);
@@ -162,31 +162,31 @@ async function exercisePendulum(page, record) {
 
 async function exerciseFlexbox(page, record) {
   await page
-    .locator('#livelearn-host select[aria-label="justify-content"]')
+    .locator('#fourthwall-host select[aria-label="justify-content"]')
     .selectOption("space-between");
   await page.waitForTimeout(300);
-  const css = await page.locator("#livelearn-host .ll-code").textContent();
+  const css = await page.locator("#fourthwall-host .ll-code").textContent();
   if (!css?.includes("justify-content: space-between")) {
     throw new Error("flexbox css output did not update");
   }
-  const firstItem = page.locator("#livelearn-host .ll-stage button").first();
+  const firstItem = page.locator("#fourthwall-host .ll-stage button").first();
   await firstItem.click();
   await page.waitForTimeout(300);
-  const label = await page.locator("#livelearn-host .ll-stage button").first().textContent();
+  const label = await page.locator("#fourthwall-host .ll-stage button").first().textContent();
   record.interaction = { cssUpdated: true, firstItemLabel: label };
   if (!label?.includes("grow")) throw new Error("flexbox item grow toggle failed");
 }
 
 async function exerciseNeuralnet(page, record) {
-  await page.locator('#livelearn-host button:has-text("Train")').click();
+  await page.locator('#fourthwall-host button:has-text("Train")').click();
   await page.waitForFunction(() => {
-    const host = document.querySelector("#livelearn-host");
+    const host = document.querySelector("#fourthwall-host");
     const text = host?.shadowRoot?.querySelector(".ll-readout")?.textContent ?? "";
     const match = /epoch (\d+)/.exec(text);
     return match ? Number(match[1]) > 30 : false;
   }, { timeout: 20000 });
-  const readout = await page.locator("#livelearn-host .ll-readout").textContent();
-  await page.locator('#livelearn-host button:has-text("Pause")').click();
+  const readout = await page.locator("#fourthwall-host .ll-readout").textContent();
+  await page.locator('#fourthwall-host button:has-text("Pause")').click();
   record.interaction = { lossReadout: readout };
   if (!/loss 0\.\d+/.test(readout ?? "")) throw new Error("neural net loss readout missing");
 }
@@ -218,7 +218,7 @@ async function runSpaNavigation(page, scenario, record) {
   await ensurePlaying(page, 1.75);
   const markerSurvived = await page.evaluate(() => window.__llSpaMarker === true);
   const elapsed = await waitForWidget(page, scenario.spaWidgetTitle, 120000, 1.75);
-  const hostCount = await page.locator("#livelearn-host").count();
+  const hostCount = await page.locator("#fourthwall-host").count();
   record.spa = {
     markerSurvived,
     hostCountAfterNavigation: hostCount,
@@ -246,8 +246,8 @@ async function runScenario(context, scenario) {
     const elapsed = await waitForWidget(page, scenario.widgetTitle, 180000, 1.75);
     record.materializeMsFromPlayback = Date.now() - playStart;
     record.materializeMsFromDetectionWindow = elapsed;
-    record.caption = await page.locator("#livelearn-host .caption").textContent();
-    const hostCount = await page.locator("#livelearn-host").count();
+    record.caption = await page.locator("#fourthwall-host .caption").textContent();
+    const hostCount = await page.locator("#fourthwall-host").count();
     if (hostCount !== 1) throw new Error(`expected 1 host, found ${hostCount}`);
     await setTheme(page, true);
     await screenshotWidget(page, `${scenario.name}-dark.png`);

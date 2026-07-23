@@ -126,7 +126,7 @@ class Session {
   }
 }
 
-export class LiveLearnController {
+export class FourthwallController {
   private session: Session | null = null;
   private sessionVideoId: string | null = null;
   private config: DetectionConfig = FALLBACK_CONFIG;

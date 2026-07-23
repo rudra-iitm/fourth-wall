@@ -7,7 +7,7 @@ const app = await buildServer();
 app
   .listen({ port: env.PORT, host: env.HOST })
   .then((address) => {
-    console.log(`livelearn backend listening at ${address}`);
+    console.log(`fourthwall backend listening at ${address}`);
   })
   .catch((error) => {
     console.error(error);

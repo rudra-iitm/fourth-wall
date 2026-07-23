@@ -3,7 +3,7 @@ import pkg from "./package.json";
 
 export default defineManifest({
   manifest_version: 3,
-  name: "LiveLearn for YouTube",
+  name: "Fourthwall for YouTube",
   version: pkg.version,
   description:
     "Materializes interactive learning widgets below the YouTube player, matched to the concept the video is teaching right now.",
