@@ -1,6 +1,18 @@
 export type Theme = "dark" | "light";
 
-export type WidgetType = "pendulum" | "flexbox" | "neuralnet";
+export const widgetTypes = [
+  "pendulum",
+  "flexbox",
+  "neuralnet",
+  "pulley",
+  "projectile",
+  "waves",
+  "spring",
+  "sorting",
+  "derivative",
+] as const;
+
+export type WidgetType = (typeof widgetTypes)[number];
 
 export interface PendulumParams {
   lengthMeters: number;
@@ -32,7 +44,54 @@ export interface NeuralnetParams {
   activation: "tanh" | "relu" | "sigmoid";
 }
 
-export type WidgetParams = PendulumParams | FlexboxParams | NeuralnetParams;
+export interface PulleyParams {
+  massLeftKg: number;
+  massRightKg: number;
+  gravity: number;
+}
+
+export interface ProjectileParams {
+  speed: number;
+  angleDeg: number;
+  gravity: number;
+}
+
+export interface WavesParams {
+  amplitude: number;
+  wavelength: number;
+  frequency: number;
+  mode: "single" | "interference" | "standing";
+}
+
+export interface SpringParams {
+  springConstant: number;
+  massKg: number;
+  damping: number;
+  amplitude: number;
+}
+
+export interface SortingParams {
+  algorithm: "bubble" | "insertion" | "selection" | "quick";
+  arraySize: number;
+  speed: number;
+}
+
+export interface DerivativeParams {
+  functionType: "sine" | "parabola" | "cubic" | "exponential";
+  pointX: number;
+  secantWidth: number;
+}
+
+export type WidgetParams =
+  | PendulumParams
+  | FlexboxParams
+  | NeuralnetParams
+  | PulleyParams
+  | ProjectileParams
+  | WavesParams
+  | SpringParams
+  | SortingParams
+  | DerivativeParams;
 
 export interface WidgetSpec {
   concept: string;
@@ -63,9 +122,7 @@ export function isWidgetSpec(value: unknown): value is WidgetSpec {
   return (
     typeof spec.concept === "string" &&
     typeof spec.confidence === "number" &&
-    (spec.widgetType === "pendulum" ||
-      spec.widgetType === "flexbox" ||
-      spec.widgetType === "neuralnet") &&
+    widgetTypes.includes(spec.widgetType as WidgetType) &&
     typeof spec.params === "object" &&
     spec.params !== null
   );
