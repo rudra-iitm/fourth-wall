@@ -3,16 +3,11 @@ import pkg from "./package.json";
 
 export default defineManifest({
   manifest_version: 3,
-  name: "Fourthwall — YouTube Live Preview",
+  name: "LiveLearn for YouTube",
   version: pkg.version,
   description:
-    "Injects an interactive, live web-app preview natively into the YouTube watch page.",
-  minimum_chrome_version: "111",
-
-  action: {
-    default_popup: "index.html",
-    default_title: "Fourthwall Live Preview",
-  },
+    "Materializes interactive learning widgets below the YouTube player, matched to the concept the video is teaching right now.",
+  minimum_chrome_version: "116",
 
   background: {
     service_worker: "src/background/index.ts",
@@ -26,6 +21,13 @@ export default defineManifest({
       run_at: "document_idle",
       all_frames: false,
     },
+    {
+      matches: ["*://www.youtube.com/*"],
+      js: ["src/page/bridge.ts"],
+      run_at: "document_idle",
+      all_frames: false,
+      world: "MAIN",
+    },
   ],
 
   icons: {
@@ -35,24 +37,5 @@ export default defineManifest({
   },
 
   permissions: ["storage"],
-  
-  web_accessible_resources: [
-    {
-      resources: ["sandbox.html"],
-      matches: ["*://www.youtube.com/*"],
-    },
-  ],
-
-  sandbox: {
-    pages: ["executor.html"],
-  },
-
-  content_security_policy: {
-    sandbox:
-      "sandbox allow-scripts allow-forms allow-popups allow-modals; " +
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; " +
-      "style-src 'self' 'unsafe-inline' blob:; " +
-      "img-src * data: blob:; font-src * data:; " +
-      "connect-src 'self' blob: data:; child-src 'self' blob: data:;",
-  },
+  host_permissions: ["http://127.0.0.1:8787/*", "http://localhost:8787/*"],
 });
