@@ -196,7 +196,6 @@ export function createFlexboxWidget(): WidgetModule {
       });
 
       const hint = document.createElement("span");
-      hint.className = "caption";
       hint.textContent = "Click an item to cycle its flex-grow";
       hint.style.cssText = "font-size:1.1rem;color:inherit;opacity:0.7;";
 
