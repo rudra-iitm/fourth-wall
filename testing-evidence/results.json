@@ -1,16 +1,17 @@
 {
-  "startedAt": "2026-07-23T17:57:04.326Z",
+  "startedAt": "2026-07-23T18:50:25.781Z",
   "scenarios": [
     {
       "name": "pendulum",
       "videoId": "uVRopOjQhcM",
-      "materializeMsFromPlayback": 9209,
-      "materializeMsFromDetectionWindow": 9209,
+      "materializeMsFromPlayback": 3,
+      "materializeMsFromDetectionWindow": 3,
       "caption": "pendulum period",
       "interaction": {
-        "periodBefore": "T ≈ 2.04 s",
-        "periodAfterMaxLength": "T ≈ 4.72 s",
-        "changed": true
+        "periodBefore": "T ≈ 2.03 s",
+        "periodAfterMaxLength": "T ≈ 4.61 s",
+        "changed": true,
+        "livePhysicsStats": 7
       },
       "spaMarkerAfterSearchHop": false,
       "spa": {
@@ -24,8 +25,8 @@
     {
       "name": "flexbox",
       "videoId": "phWxA89Dy94",
-      "materializeMsFromPlayback": 7,
-      "materializeMsFromDetectionWindow": 7,
+      "materializeMsFromPlayback": 5,
+      "materializeMsFromDetectionWindow": 5,
       "caption": "CSS Flexbox introduction",
       "interaction": {
         "cssUpdated": true,
@@ -36,15 +37,15 @@
     {
       "name": "neuralnet",
       "videoId": "sDv4f4s2SB8",
-      "materializeMsFromPlayback": 5104,
-      "materializeMsFromDetectionWindow": 5104,
+      "materializeMsFromPlayback": 5074,
+      "materializeMsFromDetectionWindow": 5074,
       "caption": "Gradient Descent",
       "interaction": {
-        "lossReadout": "loss 0.6960 · epoch 72"
+        "lossReadout": "loss 0.6971 · epoch 48"
       },
       "status": "pass"
     }
   ],
   "extensionConsoleErrors": [],
-  "finishedAt": "2026-07-23T17:58:05.164Z"
+  "finishedAt": "2026-07-23T18:51:18.963Z"
 }

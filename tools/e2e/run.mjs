@@ -158,6 +158,11 @@ async function exercisePendulum(page, record) {
   const after = await readoutText();
   record.interaction = { periodBefore: before, periodAfterMaxLength: after, changed: before !== after };
   if (before === after) throw new Error("pendulum period did not react to length change");
+  await page.locator("#fourthwall-host .fw-collapsible-toggle").click();
+  await page.waitForTimeout(600);
+  const statCount = await page.locator("#fourthwall-host .fw-stat").count();
+  record.interaction.livePhysicsStats = statCount;
+  if (statCount < 6) throw new Error("live physics panel missing stats");
 }
 
 async function exerciseFlexbox(page, record) {
