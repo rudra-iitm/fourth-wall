@@ -1,12 +1,14 @@
 import type { FlexboxParams, WidgetParams } from "../shared/spec.js";
+import { actionButton, controlsRow } from "./controls.js";
 import {
-  actionButton,
-  controlsRow,
-  selectField,
-  sliderField,
-  type SelectField,
-  type SliderField,
-} from "./controls.js";
+  parameterCard,
+  parameterGrid,
+  segmentedControl,
+  selectCard,
+  type ParameterCard,
+  type SegmentedControl,
+  type SelectCard,
+} from "./lab/components.js";
 import type { WidgetModule } from "./types.js";
 
 const DIRECTIONS = ["row", "row-reverse", "column", "column-reverse"] as const;
@@ -71,12 +73,12 @@ export function createFlexboxWidget(): WidgetModule {
   let preview: HTMLElement;
   let codeEl: HTMLElement;
   let copyButton: HTMLButtonElement;
-  let directionSelect: SelectField;
-  let justifySelect: SelectField;
-  let alignSelect: SelectField;
-  let wrapSelect: SelectField;
-  let gapSlider: SliderField;
-  let countSlider: SliderField;
+  let directionSelect: SelectCard;
+  let justifySelect: SelectCard;
+  let alignSelect: SelectCard;
+  let wrapSegment: SegmentedControl;
+  let gapCard: ParameterCard;
+  let countCard: ParameterCard;
   let copyResetTimer = 0;
 
   function ensureGrows(): void {
@@ -194,9 +196,9 @@ export function createFlexboxWidget(): WidgetModule {
     directionSelect.setValue(params.flexDirection);
     justifySelect.setValue(params.justifyContent);
     alignSelect.setValue(params.alignItems);
-    wrapSelect.setValue(params.flexWrap);
-    gapSlider.setValue(params.gap);
-    countSlider.setValue(params.itemCount);
+    wrapSegment.setValue(params.flexWrap);
+    gapCard.setValue(params.gap);
+    countCard.setValue(params.itemCount);
     applyState();
   }
 
@@ -209,27 +211,32 @@ export function createFlexboxWidget(): WidgetModule {
       const stage = document.createElement("div");
       stage.className = "ll-stage";
       preview = document.createElement("div");
-      preview.style.minHeight = "150px";
-      preview.style.padding = "12px";
+      preview.style.minHeight = "180px";
+      preview.style.padding = "14px";
       stage.appendChild(preview);
 
-      directionSelect = selectField("flex-direction", DIRECTIONS, params.flexDirection, (v) => {
+      directionSelect = selectCard("flex-direction", DIRECTIONS, params.flexDirection, (v) => {
         params = { ...params, flexDirection: v as FlexboxParams["flexDirection"] };
         applyState();
       });
-      justifySelect = selectField("justify-content", JUSTIFY, params.justifyContent, (v) => {
+      justifySelect = selectCard("justify-content", JUSTIFY, params.justifyContent, (v) => {
         params = { ...params, justifyContent: v as FlexboxParams["justifyContent"] };
         applyState();
       });
-      alignSelect = selectField("align-items", ALIGN, params.alignItems, (v) => {
+      alignSelect = selectCard("align-items", ALIGN, params.alignItems, (v) => {
         params = { ...params, alignItems: v as FlexboxParams["alignItems"] };
         applyState();
       });
-      wrapSelect = selectField("flex-wrap", WRAP, params.flexWrap, (v) => {
-        params = { ...params, flexWrap: v as FlexboxParams["flexWrap"] };
-        applyState();
-      });
-      gapSlider = sliderField(
+      wrapSegment = segmentedControl(
+        "flex-wrap",
+        WRAP.map((value) => ({ label: value, value })),
+        params.flexWrap,
+        (v) => {
+          params = { ...params, flexWrap: v as FlexboxParams["flexWrap"] };
+          applyState();
+        },
+      );
+      gapCard = parameterCard(
         "gap",
         0,
         48,
@@ -241,7 +248,7 @@ export function createFlexboxWidget(): WidgetModule {
           applyState();
         },
       );
-      countSlider = sliderField(
+      countCard = parameterCard(
         "items",
         2,
         8,
@@ -278,8 +285,14 @@ export function createFlexboxWidget(): WidgetModule {
 
       container.append(
         stage,
-        controlsRow(directionSelect.root, justifySelect.root, wrapSelect.root),
-        controlsRow(alignSelect.root, gapSlider.root, countSlider.root),
+        parameterGrid(
+          directionSelect.root,
+          justifySelect.root,
+          alignSelect.root,
+          wrapSegment.root,
+          gapCard.root,
+          countCard.root,
+        ),
         codeEl,
         controlsRow(copyButton, hint),
       );
